@@ -2108,6 +2108,10 @@ function addIn(list, day) {
 }
 let weekSkip = load(KEYS.skip, {});
 weekSkip = isObj(weekSkip) ? Object.fromEntries(Object.entries(weekSkip).filter(([k, v]) => isDay(k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(x => typeof x === 'string')])) : {};
+// Mobility und Sauna ausfallen lassen (ab 1.13): gilt nur für den Tag – gemerkt in weekSkip als „mob-3“ bzw. „sauna-3“
+const optKey = (kind, d) => `${kind}-${new Date(d + 'T12:00:00').getDay()}`;
+const optOff = (kind, d) => (weekSkip[weekStart(d)] || []).includes(optKey(kind, d));
+const mobPlanned = d => mod('mobility') && profile.week.mobility.includes(new Date(d + 'T12:00:00').getDay()) && !optOff('mob', d);
 function toggleSkip(week, key) {
   const cur = weekSkip[week] || [];
   weekSkip[week] = cur.includes(key) ? cur.filter(k => k !== key) : cur.concat(key);
@@ -2471,8 +2475,8 @@ function todayItems() {
   const kraft = (pk = plan) => { const ex = exList(pk); return { kind: 'strength', title: `${T('Kraft', 'Strength')} · ${tr(PLANS[pk].tab)}`, detail: `${ex.length} ${T("Übungen", "exercises")} · ${Math.round(phaseSecs(pk, 1) / 60)} ${T("Min.", "min")}`, act: 'kraft', plan: pk, need: planNeeds(pk) }; };
   // Mobility-Tag: Routine des Tages
   // Sauna-Tag (oder heute schon eingetragen): mit Hinweis passend zum Training
-  const saunaItem = () => { const s = saunaOn(today); if (!mod('mobility') || !(w.sauna.includes(wd) || s)) return null; return { kind: 'sauna', key: 'sauna', title: 'Sauna', detail: s ? gaengeText(s.g) : '', tip: s ? '' : saunaHint(today).text, act: 'sauna', done: !!s }; };
-  const mobItem = () => { if (!mod('mobility') || !w.mobility.includes(wd)) return null; const r = mobRoutineOn(wd); return { kind: 'mobility', title: `Mobility · ${tr(r.title)}`, detail: tr(r.time), act: 'mob', mob: MOBILITY.routines.indexOf(r), done: getMobLog().some(e => e.d === today) }; };
+  const saunaItem = () => { const s = saunaOn(today); if (!mod('mobility') || !((w.sauna.includes(wd) && !optOff('sauna', today)) || s)) return null; return { kind: 'sauna', key: 'sauna', drop: 'sauna', title: 'Sauna', detail: s ? gaengeText(s.g) : '', tip: s ? '' : saunaHint(today).text, act: 'sauna', done: !!s }; };
+  const mobItem = () => { const done = getMobLog().some(e => e.d === today); if (!mod('mobility') || !w.mobility.includes(wd) || (optOff('mob', today) && !done)) return null; const r = mobRoutineOn(wd); return { kind: 'mobility', title: `Mobility · ${tr(r.title)}`, detail: tr(r.time), act: 'mob', mob: MOBILITY.routines.indexOf(r), done, drop: 'mob' }; };
   if (runnerLevel() === 'beginner' || !mod('laufen')) {
     const s = getStarter(), doneToday = s.log.some(x => x.d === today);
     if (mod('laufen') && (doneToday || s.done < STARTER_N)) out.push({ kind: 'starter', title: T(`Lauf-Einstieg · Woche ${s.week + 1}`, `Running starter · week ${s.week + 1}`), detail: starterSummary(s.week), act: 'starter', done: doneToday });
@@ -2535,9 +2539,9 @@ function yearSuggest(y) {
 function weekStrip() {
   const today = localDay(), wk = weekStart(today), w = profile.week, x = runnerLevel() === 'beginner' ? null : seasonPlan().weeks[0];
   const items = x ? weekSchedule(x).filter(o => !o.skip) : null, mob = getMobLog();
-  const planned = wd => (mod('mobility') && w.mobility.includes(wd)) || (items ? items.some(o => o.d === wd && (RUN(o) ? mod('laufen') : o.kind !== 'strength' || mod('kraft'))) : strengthDays().includes(wd) || (mod('laufen') && ([w.quality, w.long, w.group].includes(wd) || w.extras.some(e => e.d === wd))));
+  const planned = (wd, d) => mobPlanned(d) || (items ? items.some(o => o.d === wd && (RUN(o) ? mod('laufen') : o.kind !== 'strength' || mod('kraft'))) : strengthDays().includes(wd) || (mod('laufen') && ([w.quality, w.long, w.group].includes(wd) || w.extras.some(e => e.d === wd))));
   return `<div class="sstrip" role="list" aria-label="${T('Woche', 'Week')}">${[0, 1, 2, 3, 4, 5, 6].map(i => {
-    const d = addDays(wk, i), wd = new Date(d + 'T12:00:00').getDay(), done = d <= today && (ranOn(d) || saved.some(e => e.date === d) || gymDone(d) || mob.some(e => e.d === d)), pl = planned(wd);
+    const d = addDays(wk, i), wd = new Date(d + 'T12:00:00').getDay(), done = d <= today && (ranOn(d) || saved.some(e => e.date === d) || gymDone(d) || mob.some(e => e.d === d)), pl = planned(wd, d);
     const cls = done ? 'done' : pl ? (d < today ? 'miss' : 'plan') : 'rest', st = done ? T('trainiert', 'trained') : pl ? (d < today ? T('geplant, nichts eingetragen', 'planned, nothing logged') : T('geplant', 'planned')) : T('frei', 'rest');
     return `<button type="button" class="sday ${cls}${d === today ? ' today' : ''}${d === stripDay ? ' sel' : ''}" data-stripday="${d}" aria-pressed="${d === stripDay}" aria-label="${esc(`${WD_LONG[wd]} ${dateGerman(d)}: ${st}`)}"><small>${WD[wd]}</small><b>${Number(d.slice(8))}</b><i></i></button>`;
   }).join('')}</div>${stripDay ? stripInfo(stripDay) : ''}`;
@@ -2546,7 +2550,7 @@ function weekStrip() {
 let stripDay = null, logPick = null;
 function stripInfo(d) {
   const today = localDay(), wd = new Date(d + 'T12:00:00').getDay(), runs = mod('laufen') ? plannedRunsOn(d) : [], ran = ranOn(d), rows = [];
-  if (mod('mobility') && profile.week.mobility.includes(wd)) { const done = getMobLog().some(e => e.d === d); rows.push(`<li>${esc('Mobility · ' + tr(mobRoutineOn(wd).title))}${done ? ' <span class="chkok">✓</span>' : ''}</li>`); }
+  if (mod('mobility') && profile.week.mobility.includes(wd)) { const done = getMobLog().some(e => e.d === d); if (done || !optOff('mob', d)) rows.push(`<li>${esc('Mobility · ' + tr(mobRoutineOn(wd).title))}${done ? ' <span class="chkok">✓</span>' : ''}</li>`); }
   if (strengthDays().includes(wd)) { const done = saved.some(e => e.date === d) || gymDone(d); rows.push(`<li>${esc(strengthTitle(wd, d))}${done ? ' <span class="chkok">✓</span>' : ''}</li>`); }
   for (const it of runs) rows.push(`<li>${esc(it.title)}${ran ? ' <span class="chkok">✓</span>' : d <= today ? ` <button type="button" class="btn small primary" data-logpick="${d}|${esc(it.key)}">${T('Eintragen', 'Log')}</button>` : ''}</li>`);
   if (ran && !runs.length) rows.push(`<li>${T('Lauf', 'Run')} <span class="chkok">✓</span></li>`);
@@ -2572,7 +2576,7 @@ function adventCard() {
   const soll = known ? Math.round(days.filter(d => d <= today).reduce((a, d, i) => a + perDay[i] / 7, 0)) : null;
   const w = profile.week, mob = getMobLog(), cache = {};
   const trained = d => ranOn(d) || saved.some(e => e.date === d) || gymDone(d) || mob.some(e => e.d === d);
-  const planned = d => { const wd = new Date(d + 'T12:00:00').getDay(); return plannedRunsOn(d, cache).length > 0 || (mod('kraft') && strengthDays().includes(wd)) || (mod('mobility') && w.mobility.includes(wd)); };
+  const planned = d => { const wd = new Date(d + 'T12:00:00').getDay(); return plannedRunsOn(d, cache).length > 0 || (mod('kraft') && strengthDays().includes(wd)) || mobPlanned(d); };
   const door = (d, i) => {
     const n = i + 1, st = d > today ? 'closed' : trained(d) ? 'done' : d === today ? 'open' : planned(d) ? 'miss' : 'rest';
     const lab = { closed: T(`Türchen ${n}: noch zu`, `Door ${n}: still closed`), done: T(`Türchen ${n}: trainiert`, `Door ${n}: trained`), open: T(`Türchen ${n}: heute`, `Door ${n}: today`), miss: T(`Türchen ${n}: ausgelassen`, `Door ${n}: skipped`), rest: T(`Türchen ${n}: Pause`, `Door ${n}: rest`) }[st];
@@ -2937,6 +2941,7 @@ function swapCtl(it, items) {
   if (it.done) return '';
   if (it.extraAdd) return `<small class="sswap"><button type="button" class="linkbtn" data-addundo>${T('Wieder entfernen', 'Remove again')}</button></small>`;
   if (it.swap) return `<small class="sswap"><button type="button" class="linkbtn" data-swapundo>${T('Tausch zurücknehmen', 'Undo swap')}</button></small>`;
+  if (it.drop) return `<small class="sswap"><button type="button" class="linkbtn" data-dropday="${it.drop}">${T('Nicht geschafft', 'Not done')}</button></small>`;
   if (daySwap[localDay()] || !it.key || !(it.kind === 'strength' || (RUN(it) && !['race', 'brace'].includes(it.kind)))) return '';
   if (swapOpen !== it.key) return `<small class="sswap"><button type="button" class="linkbtn" data-swapopen="${esc(it.key)}">${T('Heute stattdessen …', 'Instead today …')}</button>${it.sched ? `<button type="button" class="linkbtn" data-missed="${esc(it.key)}">${T('Nicht geschafft', 'Not done')}</button>` : ''}</small>`;
   const ch = swapChoices(it, items);
@@ -3062,6 +3067,10 @@ $('startcontent').addEventListener('click', e => {
   const sw = e.target.closest('[data-swap]');
   if (sw) { const to = sw.dataset.swap, pk = to === 'kraft' && $('swapplan') ? $('swapplan').value : undefined; setSwap(localDay(), Object.assign({ from: sw.dataset.from, to }, PLANS[pk] ? { plan: pk } : {})); swapOpen = null; renderStart(); toast(T('Für heute getauscht.', 'Swapped for today.')); return; }
   const ms = e.target.closest('[data-missed]'); if (ms) { missToday(ms.dataset.missed); return; }
+  const dr = e.target.closest('[data-dropday]'); if (dr) {
+    const k = dr.dataset.dropday, d = localDay(), wk = weekStart(d), flip = () => { toggleSkip(wk, optKey(k, d)); renderStart(); };
+    flip(); toastUndo(k === 'mob' ? T('Mobility fällt heute aus.', 'Mobility skipped today.') : T('Sauna fällt heute aus.', 'Sauna skipped today.'), flip); return;
+  }
   const so = e.target.closest('[data-swapopen]'); if (so) { swapOpen = so.dataset.swapopen; addOpen = false; renderStart(); return; }
   const ad = e.target.closest('[data-add]');
   if (ad) { const to = ad.dataset.add, pk = to === 'kraft' && $('addplan') ? $('addplan').value : undefined; setAdd(localDay(), Object.assign({ to }, PLANS[pk] ? { plan: pk } : {})); addOpen = false; renderStart(); toast(T('Für heute dazugeplant.', 'Added for today.')); return; }

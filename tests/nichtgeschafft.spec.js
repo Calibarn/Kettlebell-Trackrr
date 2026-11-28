@@ -21,7 +21,7 @@ test('Kraft nicht geschafft: rückt auf den nächsten freien Tag, Rückgängig h
   await setup(page, '2026-11-04'); // Mittwoch
   const kraft = rowOf(page, 'Kraft');
   await expect(kraft.locator('[data-missed]')).toHaveText('Nicht geschafft');
-  await expect(rowOf(page, 'Mobility').locator('[data-missed]')).toHaveCount(0); // Mobility hängt an nichts
+  await expect(rowOf(page, 'Mobility').locator('[data-missed]')).toHaveCount(0); // Mobility verschiebt sich nicht, fällt nur aus (eigener Test)
   await kraft.locator('[data-missed]').click();
   await expect(page.locator('#toast')).toContainText('Auf Samstag verschoben.'); // Do Laufgruppe, Fr Kraft – Sa ist frei
   await expect(rowOf(page, 'Kraft')).toHaveCount(0);
@@ -49,4 +49,27 @@ test('Qualität nicht geschafft: nicht neben den Longrun – lieber zur Kraft am
   await page.click('#toastundo');
   expect(await page.evaluate(() => weekSkip['2026-11-02'] || [])).toEqual([]);
   await expect(rowOf(page, 'Longrun').locator('[data-missed]')).toHaveCount(1);
+});
+
+test('Mobility und Sauna: „Nicht geschafft“ lässt sie heute ausfallen – in der Wochenleiste kein verpasster Tag, Rückgängig geht', async ({ page }) => {
+  await setup(page, '2026-11-04'); // Mittwoch: Kraft und Mobility
+  await page.evaluate(() => { profile.week.sauna = [3]; profile.week.strength = [1, 5]; persistProfile(); renderStart(); });
+  const mob = rowOf(page, 'Mobility'), sauna = rowOf(page, 'Sauna');
+  await expect(mob.locator('[data-dropday]')).toHaveText('Nicht geschafft');
+  await mob.locator('[data-dropday]').click();
+  await expect(page.locator('#toast')).toContainText('Mobility fällt heute aus.');
+  await expect(rowOf(page, 'Mobility')).toHaveCount(0);
+  expect(await page.evaluate(() => weekSkip['2026-11-02'])).toEqual(['mob-3']);
+  // nichts anderes geplant: heute ist frei statt „geplant, nichts eingetragen“; nächste Woche ist Mobility wieder da
+  expect(await page.evaluate(() => [document.querySelector('.sday.today').className.includes('rest'), mobPlanned('2026-11-04'), mobPlanned('2026-11-11')])).toEqual([true, false, true]);
+  await page.click('#toastundo');
+  await expect(rowOf(page, 'Mobility')).toHaveCount(1);
+  expect(await page.evaluate(() => weekSkip['2026-11-02'] || [])).toEqual([]);
+  // Sauna genauso
+  await sauna.locator('[data-dropday]').click();
+  await expect(page.locator('#toast')).toContainText('Sauna fällt heute aus.');
+  await expect(rowOf(page, 'Sauna')).toHaveCount(0);
+  // doch noch gemacht: abgehakt steht sie wieder da
+  await page.evaluate(() => { putSaunaLog([{ d: localDay(), g: 2 }]); renderStart(); });
+  await expect(rowOf(page, 'Sauna')).toContainText('2 Gänge');
 });
