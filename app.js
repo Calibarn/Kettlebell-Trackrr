@@ -1555,10 +1555,36 @@ const validRace = e => isObj(e) && typeof e.id === 'string' && typeof e.name ===
   && (e.goal === null || e.goal === undefined || (Number.isInteger(e.goal) && e.goal >= 60 && e.goal <= 86400))
   && (e.km === null || e.km === undefined || okNum(e.km, 1, 100))
   && (e.fmt === undefined || (e.fmt === 'wfl' && okNum(e.km, 1, 100)) || (e.fmt === 'pace' && Number.isInteger(e.km) && e.km >= 1 && e.km <= PACE_RACE.levels))
-  && (e.dns === undefined || e.dns === true) && (e.level === undefined || (e.fmt === 'pace' && okNum(e.level, 0, PACE_RACE.levels)));
+  && (e.dns === undefined || e.dns === true) && (e.level === undefined || (e.fmt === 'pace' && okNum(e.level, 0, PACE_RACE.levels)))
+  && (e.trail === undefined || e.trail === true) && (e.hm === undefined || (Number.isInteger(e.hm) && e.hm >= 0 && e.hm <= 9999)) && (e.dark === undefined || e.dark === true);
 // Eigene Distanz (z. B. 20 km): geplant wird nach der nächstliegenden Kategorie, angezeigt und gerechnet mit den echten km
 const distForKm = km => km <= 7.5 ? '5k' : km <= 15 ? '10k' : km <= 30 ? 'hm' : 'marathon';
 const raceKm = r => r.km || SEASON.dist[r.dist].km;
+/* Trail und Dunkelheit (ab 1.13): Wer aufpassen muss, ist langsamer – deshalb als Bereich [schnell, langsam].
+   Trail: wie bei der ITRA zählen 100 Höhenmeter bergauf wie 1 km mehr („km-effort“), dazu bis zu 10 % für den Untergrund (Wurzeln, Sand, enge Pfade).
+   Im Dunkeln: auf dem Trail mit Stirnlampe noch einmal 10–20 % (Erfahrungswerte aus Nachtabschnitten bei Trailrennen: 15–25 %, dort mit Müdigkeit),
+   auf der Straße bis zu 5 % (Bordsteine, Laub, Kanten). Faustwerte, keine Messung. */
+const RACE_SLOW = { trail: [0, 0.1], darkTrail: [0.1, 0.2], dark: [0, 0.05] };
+const effortKm = r => raceKm(r) + (r.trail ? (r.hm || 0) / 100 : 0);
+// Prognose aus der Form: [schnell, langsam] in Sekunden – auf der Straße bei Tageslicht beide gleich; null ohne Ergebnis
+const racePred = (r, tp = trainingPaces()) => {
+  if (!tp) return null;
+  const t = riegel(tp.ref.t10, 10, effortKm(r)), f = [r.trail && RACE_SLOW.trail, r.dark && (r.trail ? RACE_SLOW.darkTrail : RACE_SLOW.dark)].filter(Boolean);
+  return [0, 1].map(i => f.reduce((a, x) => a * (1 + x[i]), t));
+};
+// Bereich auf Minuten: „55–61 Min.“, „1:02–1:08 h“, „58 Min. – 1:04 h“; ohne Bereich wie bisher auf die Sekunde
+const predText = p => {
+  if (p[1] - p[0] < 30) return hms(p[0]);
+  const [a, b] = p.map(v => Math.round(v / 60)), h = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, mn = T('Min.', 'min');
+  return a >= 60 ? `${h(a)}–${h(b)} h` : b < 60 ? `${a}–${b} ${mn}` : `${a} ${mn} – ${h(b)} h`;
+};
+// Woher der Bereich kommt: „11 km mit 120 Hm zählen wie 12,2 km auf der Straße …“
+const trailWhy = r => [r.trail ? (r.hm ? T(`${kmText(raceKm(r))} km mit ${r.hm} Hm zählen wie ${kmText(Math.round(effortKm(r) * 10) / 10)} km auf der Straße, dazu bis zu 10 % für den Untergrund.`, `${kmText(raceKm(r))} km with ${r.hm} m of climbing count like ${kmText(Math.round(effortKm(r) * 10) / 10)} km on the road, plus up to 10 % for the terrain.`)
+  : T('Ohne Höhenmeter nur mit Aufschlag für den Untergrund – mit den Höhenmetern aus der Ausschreibung oder der Strecken-App wird’s genauer.', 'Without elevation only with a surcharge for the terrain – with the climbing from the race info or your route app it gets more precise.')) : '',
+  r.dark ? (r.trail ? T('Im Dunkeln mit Stirnlampe noch einmal 10–20 % dazu.', 'In the dark with a headlamp another 10–20 % on top.') : T('Im Dunkeln bis zu 5 % dazu.', 'In the dark up to 5 % on top.')) : ''].filter(Boolean).join(' ');
+// Wo man sich etwas brechen kann: lieber langsamer
+const safeTip = r => r.trail ? T(`Bergab${r.dark ? ' und im Dunkeln' : ''}: kurze Schritte, Blick 3–5 m voraus – lieber eine Minute verlieren als umknicken.`, `Downhill${r.dark ? ' and in the dark' : ''}: short steps, look 3–5 m ahead – better lose a minute than twist an ankle.`)
+  : r.dark ? T('Im Dunkeln: Bordsteine, Kanten und nasses Laub im Blick – lieber etwas langsamer als stürzen.', 'In the dark: watch kerbs, edges and wet leaves – better a bit slower than a fall.') : '';
 /* Rennformate ohne feste Distanz: km ist das Ziel (Wings for Life: Strecke, Pace Race: Level = Runden à 1 km).
    Die Zielzeit wird daraus gerechnet, nicht gespeichert. */
 // Wings for Life: Sekunden ab Start, bis das Catcher Car bei km d ist
@@ -1577,7 +1603,7 @@ const paceTotal = n => { let t = 0; for (let i = 1; i <= n; i++) t += paceCut(i)
 const raceGoal = r => r.fmt === 'wfl' ? Math.round(carTime(r.km)) : r.fmt === 'pace' ? Math.round(riegel(5 * paceCut(r.km), 5, r.km)) : r.goal;
 const raceLabel = r => r.fmt === 'wfl' ? T(`Wings for Life, Ziel ${kmText(r.km)} km`, `Wings for Life, goal ${kmText(r.km)} km`)
   : r.fmt === 'pace' ? T(`Pace Race, Ziel Level ${r.km}`, `Pace Race, goal level ${r.km}`)
-  : r.km ? kmText(r.km) + ' km' : SEASON.dist[r.dist].label;
+  : (r.km ? kmText(r.km) + ' km' : SEASON.dist[r.dist].label) + (r.trail ? ' · Trail' + (r.hm ? ` · ${r.hm} Hm` : '') : '') + (r.dark ? T(' · im Dunkeln', ' · in the dark') : '');
 // Plan-Einheiten: Pace Race hat eigene (1-km-Wiederholungen), sonst die der Distanz
 const planKey = r => r.fmt === 'pace' ? 'pace' : r.dist;
 const racesLoaded = loadList(KEYS.races, validRace);
@@ -1773,7 +1799,7 @@ const FORM_TOLERANCE = 0.03, TEST_EVERY_DAYS = 56;
 function fitnessRef(today = localDay()) {
   const from = addDays(today, -365), list = [];
   for (const r of results) {
-    if (r.date < from || r.date > today) continue;
+    if (r.date < from || r.date > today || r.trail) continue; // Trail-Zeiten sagen nichts über das Tempo auf der Straße
     const km = groupKm(resultGroup(r)); if (!(km >= 3 && km <= 43)) continue;
     list.push({ t10: riegel(r.time, km, 10), r, km });
   }
@@ -1790,7 +1816,7 @@ const TEST_MIN_KM = 5;
 function markTests(weeks, today = localDay()) {
   if (runnerLevel() === 'beginner') return;
   // Nur eingetragene Ergebnisse zählen; ein vergangenes Rennen ohne Ergebnis ändert die Tempos nicht. Geplante Rennen zählen als künftiger Wert.
-  let last = results.map(r => r.date).filter(d => d <= today).sort().at(-1) || null;
+  let last = results.filter(r => !r.trail).map(r => r.date).filter(d => d <= today).sort().at(-1) || null;
   const R = longestIn(today), ready = (x, i) => i === 0 ? !!R && R.km >= TEST_MIN_KM : typeof x.long === 'number' && x.long >= TEST_MIN_KM - 1e-9;
   weeks.forEach((x, i) => {
     if (x.a || x.b.length) { last = x.week; return; }
@@ -2236,6 +2262,11 @@ function syncRaceForm(focus) {
   const info = $('racefmtinfo'); info.classList.toggle('hide', !fmt); info.innerHTML = fmt ? raceFmtInfo(fmt, fmtVal(fmt, km.value)) : '';
   const kv = fmtVal(fmt, km.value), c = { id: raceEdit, date: $('racedate').value, prio: $('raceprio').value, dist: sel === 'custom' || fmt ? (kv >= 1 ? distForKm(kv) : null) : sel };
   const k = raceClash(c), w = $('racewarn'); w.classList.toggle('hide', !k); w.textContent = k ? raceClashText(c, k) : '';
+  // Trail: Höhenmeter-Feld und gleich die realistische Zeit
+  const trail = !fmt && $('racesurf').value === 'trail', dark = !fmt && $('racedark').value === 'dark', hv = $('racehm').value.trim(), ti = $('racetrailinfo');
+  $('racesurffield').classList.toggle('hide', !!fmt); $('racedarkfield').classList.toggle('hide', !!fmt); $('racehmfield').classList.toggle('hide', !trail);
+  const tc = (trail || dark) && c.dist && (sel !== 'custom' || kv >= 1) ? Object.assign({}, c, { km: sel === 'custom' ? kv : null }, trail ? { trail: true } : {}, dark ? { dark: true } : {}, trail && /^\d{1,4}$/.test(hv) ? { hm: Number(hv) } : {}) : null, tp = tc && racePred(tc);
+  ti.classList.toggle('hide', !tc); ti.textContent = !tc ? '' : tp ? T(`Realistisch ca. ${predText(tp)}. `, `Realistic about ${predText(tp)}. `) + trailWhy(tc) : T('Mit einem Ergebnis unter Bestzeiten steht hier eine realistische Zeit.', 'With a result under Best times a realistic time shows here.');
   if (focus && showKm) km.focus();
 }
 function renderRaces() {
@@ -2249,6 +2280,10 @@ function renderRaces() {
       <div class="field"><label for="racedate">${T('Datum', 'Date')}</label><input id="racedate" type="date" value="${e ? e.date : ''}"></div>
       <div class="field"><label for="racedist">${T('Distanz', 'Distance')}</label><select id="racedist">${Object.entries(SEASON.dist).map(([k, d]) => opt(k, d.label, cur)).join('')}${opt('custom', T('Andere Distanz', 'Other distance'), cur)}${opt('wfl', 'Wings for Life World Run', cur)}${opt('pace', 'Pace Race', cur)}</select></div>
       <div class="field${e && e.km ? '' : ' hide'}" id="racekmfield"><label for="racekm" id="racekmlabel">${raceKmLabel(cur)}</label><input id="racekm" type="text" inputmode="${cur === 'pace' ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="${cur === 'pace' ? T('z. B. 12', 'e.g. 12') : T('z. B. 20', 'e.g. 20')}" value="${e && e.km ? esc(kmText(e.km)) : ''}"></div>
+      <div class="field${fmt ? ' hide' : ''}" id="racesurffield"><label for="racesurf">${T('Untergrund', 'Surface')}</label><select id="racesurf">${opt('road', T('Straße', 'Road'), e && e.trail ? 'trail' : 'road')}${opt('trail', 'Trail', e && e.trail ? 'trail' : 'road')}</select></div>
+      <div class="field${e && e.trail && !fmt ? '' : ' hide'}" id="racehmfield"><label for="racehm">${T('Höhenmeter bergauf', 'Climbing (m)')}</label><input id="racehm" type="text" inputmode="numeric" autocomplete="off" placeholder="${T('z. B. 150', 'e.g. 150')}" value="${e && e.hm !== undefined ? e.hm : ''}"></div>
+      <div class="field${fmt ? ' hide' : ''}" id="racedarkfield"><label for="racedark">${T('Licht', 'Light')}</label><select id="racedark">${opt('', T('hell', 'daylight'), e && e.dark ? 'dark' : '')}${opt('dark', T('im Dunkeln', 'in the dark'), e && e.dark ? 'dark' : '')}</select></div>
+      <p class="tiny hide" id="racetrailinfo"></p>
       <div class="field wide"><label for="raceprio">${T('Priorität', 'Priority')}</label><select id="raceprio">${opt('A', T('A – Hauptziel', 'A – main goal'), e ? e.prio : 'A')}${opt('M', T('B – Zwischenziel', 'B – intermediate goal'), e ? e.prio : 'A')}${opt('B', T('C – Trainingslauf', 'C – training race'), e ? e.prio : 'A')}</select></div>
       <p class="tiny racefmtinfo${fmt ? '' : ' hide'}" id="racefmtinfo">${fmt ? raceFmtInfo(fmt, fmtVal(fmt, e && e.km ? kmText(e.km) : '')) : ''}</p>
       <p class="alert due racewarn hide" id="racewarn"></p>
@@ -2262,7 +2297,7 @@ function renderRaces() {
 }
 function saveRaceFromForm() {
   const name = $('racename').value.trim(), date = $('racedate').value, sel = $('racedist').value, prio = $('raceprio').value, goal = readTime('racegoal');
-  for (const id of ['racename', 'racedate', 'racekm']) $(id).removeAttribute('aria-invalid'); markTime('racegoal', false);
+  for (const id of ['racename', 'racedate', 'racekm', 'racehm']) $(id).removeAttribute('aria-invalid'); markTime('racegoal', false);
   const fmt = sel === 'wfl' || sel === 'pace' ? sel : null, km = sel === 'custom' || fmt ? kmNum($('racekm').value) : null;
   if (sel === 'pace' && !(Number.isInteger(km) && km >= 1 && km <= PACE_RACE.levels)) { $('racekm').setAttribute('aria-invalid', 'true'); toast(T(`Bitte das Ziel-Level eingeben (1–${PACE_RACE.levels}).`, `Please enter the goal level (1–${PACE_RACE.levels}).`)); return; }
   if ((sel === 'custom' || sel === 'wfl') && (km === null || Number.isNaN(km) || km < 1 || km > 100)) { $('racekm').setAttribute('aria-invalid', 'true'); toast(sel === 'wfl' ? T('Bitte das Ziel in km eingeben (1–100).', 'Please enter the goal in km (1–100).') : T('Bitte die Distanz in km eingeben (1–100).', 'Please enter the distance in km (1–100).')); return; }
@@ -2270,8 +2305,12 @@ function saveRaceFromForm() {
   if (!name) { $('racename').setAttribute('aria-invalid', 'true'); toast(T('Bitte einen Namen eingeben.', 'Please enter a name.')); return; }
   if (!isDay(date)) { $('racedate').setAttribute('aria-invalid', 'true'); toast(T('Bitte ein Datum wählen.', 'Please choose a date.')); return; }
   if (!fmt && Number.isNaN(goal)) { markTime('racegoal', true); toast(T('Zielzeit prüfen: Minuten und Sekunden höchstens 59, z. B. 1 : 59 : 00.', 'Check the goal time: minutes and seconds at most 59, e.g. 1 : 59 : 00.')); return; }
+  const trail = !fmt && $('racesurf').value === 'trail', hv = $('racehm').value.trim();
+  if (trail && hv && !/^\d{1,4}$/.test(hv)) { $('racehm').setAttribute('aria-invalid', 'true'); toast(T('Höhenmeter als ganze Zahl eingeben, z. B. 150.', 'Enter the climbing as a whole number, e.g. 150.')); return; }
   const r = { id: raceEdit || uid(), name: name.slice(0, 60), date, dist, prio, goal: fmt ? null : goal, km };
   if (fmt) r.fmt = fmt;
+  if (trail) { r.trail = true; if (hv) r.hm = Number(hv); }
+  if (!fmt && $('racedark').value === 'dark') r.dark = true;
   races = races.filter(x => x.id !== r.id).concat(r); persistRaces();
   toast(raceEdit ? T('✓ Rennen gespeichert.', '✓ Race saved.') : T(`✓ ${name} eingetragen.`, `✓ ${name} added.`)); raceEdit = null; renderRun();
 }
@@ -2302,14 +2341,14 @@ function renderPace() {
 /* ---------- Laufen → Plan → Bestzeiten: Ergebnisse je Distanz, Verlauf und Prognose ---------- */
 const validResult = e => isObj(e) && typeof e.id === 'string' && isDay(e.date) && okNum(e.km, 0.4, 100)
   && Number.isInteger(e.time) && e.time >= 60 && e.time <= 86400 && (e.dist === null || e.dist === undefined || Object.prototype.hasOwnProperty.call(SEASON.dist, e.dist))
-  && (e.name === undefined || (typeof e.name === 'string' && e.name.length <= 60));
+  && (e.name === undefined || (typeof e.name === 'string' && e.name.length <= 60)) && (e.trail === undefined || e.trail === true);
 const resultsLoaded = loadList(KEYS.results, validResult);
 let results = resultsLoaded.ok; const resultsKeep = resultsLoaded.keep;
 function persistResults() { results.sort((a, b) => a.date.localeCompare(b.date) || a.time - b.time); if (!store(KEYS.results, results.concat(resultsKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
 results.sort((a, b) => a.date.localeCompare(b.date) || a.time - b.time);
 // Gruppe: Standarddistanz oder eigene km (auf 0,1 km)
-const resultGroup = r => r.dist || 'km' + Math.round(r.km * 10) / 10;
-const groupLabel = g => g === 'wfl' ? 'Wings for Life' : g === 'pace' ? 'Pace Race' : SEASON.dist[g] ? SEASON.dist[g].label : kmText(Number(g.slice(2))) + ' km';
+const resultGroup = r => r.trail ? 'tr' + Math.round(r.km * 10) / 10 : r.dist || 'km' + Math.round(r.km * 10) / 10; // Trail: eigene Gruppe je km
+const groupLabel = g => g === 'wfl' ? 'Wings for Life' : g === 'pace' ? 'Pace Race' : SEASON.dist[g] ? SEASON.dist[g].label : (g.startsWith('tr') ? 'Trail ' : '') + kmText(Number(g.slice(2))) + ' km';
 // Wings for Life und Pace Race: eigene Reiter unter Bestzeiten (weiteste Strecke bzw. bestes Level), nicht als Zeit über eine Distanz
 const wflResult = r => !!r.race && races.some(x => x.id === r.race && x.fmt === 'wfl');
 const paceLevels = () => races.filter(r => r.fmt === 'pace' && r.level !== undefined).sort((a, b) => a.date.localeCompare(b.date));
@@ -2320,7 +2359,7 @@ let bestView = load(KEYS.bestview, null); if (!isObj(bestView)) bestView = {};
 function bestsSummary() {
   const gs = bestGroups().filter(g => g !== 'wfl' && g !== 'pace').slice(0, 3);
   if (!gs.length) return T('Ergebnisse eintragen – daraus rechnet der Plan deine Tempos', 'Enter results – the plan derives your paces from them');
-  return gs.map(g => { const b = results.filter(r => !wflResult(r) && resultGroup(r) === g).sort((a, c) => a.time - c.time)[0]; return `${SEASON.dist[g] ? SEASON.dist[g].label : kmText(groupKm(g)) + ' km'} ${hms(b.time)}`; }).join(' · ');
+  return gs.map(g => { const b = results.filter(r => !wflResult(r) && resultGroup(r) === g).sort((a, c) => a.time - c.time)[0]; return `${groupLabel(g)} ${hms(b.time)}`; }).join(' · ');
 }
 function bestGroups() {
   const order = Object.keys(SEASON.dist), gs = [...new Set(results.filter(r => !wflResult(r)).map(resultGroup))];
@@ -2391,12 +2430,12 @@ function renderBests() {
       <div style="margin-top:10px" id="bestchart">${bestChart(list)}</div>
       <p class="tiny">${T('Punkte: alle Ergebnisse, kräftig = neue Bestzeit. Linie: Verlauf deiner Bestzeit.', 'Dots: all results, solid = new best time. Line: history of your best time.')}</p>
     </div></div>
-    <div class="header">${T('Prognose aus dieser Bestzeit', 'Prediction from this best time')}</div><div class="group"><div class="splits" style="padding:12px 16px" id="bestpred">${Object.entries(SEASON.dist).filter(([k]) => k !== g).map(([k, d]) => `<span><small>${esc(d.label)}</small>${hms(riegel(pb.time, km, d.km))}</span>`).join('')}</div></div>
+    ${g.startsWith('tr') ? `<p class="footer">${T('Trail-Zeiten hängen an Höhenmetern und Untergrund – sie zählen nicht für deine Tempos und geben keine Prognose für die Straße.', 'Trail times depend on climbing and terrain – they don’t count for your paces and give no prediction for the road.')}</p>` : `<div class="header">${T('Prognose aus dieser Bestzeit', 'Prediction from this best time')}</div><div class="group"><div class="splits" style="padding:12px 16px" id="bestpred">${Object.entries(SEASON.dist).filter(([k]) => k !== g).map(([k, d]) => `<span><small>${esc(d.label)}</small>${hms(riegel(pb.time, km, d.km))}</span>`).join('')}</div></div>
     <div class="group" style="margin-top:12px"><details id="bestcalc"><summary class="row"><span class="txt"><b>${T('So wird gerechnet', 'How it is calculated')}</b><small>${T('Riegel-Formel mit deiner Bestzeit', 'Riegel formula with your best time')}</small></span><span class="chev"></span></summary><div class="panel">
       <p class="tiny">${T('Zeit₂ = Zeit₁ × (Distanz₂ ÷ Distanz₁)<sup>1,06</sup>', 'time₂ = time₁ × (distance₂ ÷ distance₁)<sup>1.06</sup>')}</p>
       <ul class="notes">${Object.entries(SEASON.dist).filter(([k]) => k !== g).map(([k, d]) => `<li>${esc(d.label)}: ${hms(pb.time)} × (${kmText(Math.round(d.km * 10000) / 10000)} ÷ ${kmText(km)})<sup>1,06</sup> = ${hms(pb.time)} × ${kmText(Math.round(Math.pow(d.km / km, 1.06) * 1000) / 1000)} ≈ <b>${hms(riegel(pb.time, km, d.km))}</b> (${paceText(riegel(pb.time, km, d.km), d.km)})</li>`).join('')}</ul>
       <p class="tiny">${T('Für längere Distanzen meist zu optimistisch, wenn der Umfang dafür noch fehlt – beim Marathon eher 5–10 % Puffer. Mehr unter <b>Laufen → Wissen → Tempo &amp; Tipps</b>.', 'Usually too optimistic for longer distances if the volume is still missing – for the marathon better 5–10 % buffer. More under <b>Running → Knowledge → Pace &amp; tips</b>.')}</p>
-    </div></details></div>
+    </div></details></div>`}
     <div class="header">${T('Ergebnisse', 'Results')} · ${esc(groupLabel(g))}</div><div class="group" id="bestlist">${list.slice().reverse().map(r => `<div class="row"><span class="dur">${dateGerman(r.date)}</span><span class="txt"><b>${hms(r.time)}${isPb.has(r.id) ? ' 🏆' : ''}</b><small>${paceText(r.time, r.km)}${r.name ? ' · ' + esc(r.name) : ''}</small></span><button type="button" class="btn small danger" data-bestdel="${esc(r.id)}" aria-label="${T(`Ergebnis vom ${dateGerman(r.date)} löschen`, `Delete result of ${dateGerman(r.date)}`)}">${T('Löschen', 'Delete')}</button></div>`).join('')}</div>`;
   return html;
 }
@@ -2612,10 +2651,10 @@ function readiness(km, today = localDay()) {
   return { ok: long >= n.long && week >= n.week, long, week, need: n };
 }
 function raceReady(r) {
-  const km = raceKm(r), x = Object.assign({ km }, readiness(km));
+  const km = raceKm(r), x = Object.assign({ km }, readiness(effortKm(r))); // Trail: Umfang und Longrun wie für die km-effort
   if (r.fmt === 'pace') { const fr = formReach('pace'); x.level = fr ? fr.level : null; x.time = fr ? fr.level >= r.km : null; }
   else if (r.fmt === 'wfl') { const fr = formReach('wfl'); x.reach = fr ? fr.km : null; x.time = fr ? fr.km >= r.km : null; }
-  else if (r.goal) { const tp = trainingPaces(); x.pred = tp ? riegel(tp.ref.t10, 10, km) : null; x.time = tp ? x.pred <= r.goal : null; }
+  else if (r.goal) { const p = racePred(r); x.pred = p; x.time = p ? (p[0] + p[1]) / 2 <= r.goal : null; } // Trail: Mitte des Bereichs
   else x.time = true;
   x.ready = x.ok && x.time === true;
   return x;
@@ -2627,7 +2666,7 @@ function readyWhy(r, x) {
   const noRes = T('für die Prognose ein Ergebnis eintragen', 'enter a result for a prediction');
   if (r.fmt === 'pace') out.push(x.level === null ? noRes : T(`Ziel Level ${r.km} · Form reicht bis ${x.level}`, `goal level ${r.km} · form reaches ${x.level}`));
   else if (r.fmt === 'wfl') out.push(x.reach === null ? noRes : T(`Ziel ${kmText(r.km)} km · Form reicht bis ca. ${kmText(Math.round(x.reach))} km`, `goal ${kmText(r.km)} km · form reaches about ${kmText(Math.round(x.reach))} km`));
-  else if (r.goal) out.push(T(`Ziel ${hms(r.goal)}`, `goal ${hms(r.goal)}`) + (x.pred ? T(` · Prognose ${hms(x.pred)}`, ` · prediction ${hms(x.pred)}`) : ' · ' + noRes));
+  else if (r.goal) out.push(T(`Ziel ${hms(r.goal)}`, `goal ${hms(r.goal)}`) + (x.pred ? T(` · Prognose ${predText(x.pred)}`, ` · prediction ${predText(x.pred)}`) : ' · ' + noRes));
   else out.push(T('Ziel: ankommen', 'goal: finish'));
   return out.join(' · ');
 }
@@ -2678,14 +2717,16 @@ function racePlan(r, today = localDay()) {
       else if (x && x.bSpike) easy = T(`Deutlich länger als dein Longrun zu der Zeit (ca. ${x.bSpike} km) – locker mitlaufen, nicht auf Zeit.`, `Clearly longer than your long run at that time (about ${x.bSpike} km) – run it easy, not for time.`);
     }
   }
-  if (easy) return { r, km, easy, segs: [{ from: 0, to: km, kind: 'easy', pace: tp ? tp.easy : null, hr: z ? z[2] - 1 : null }] };
-  const pred = tp ? riegel(tp.ref.t10, 10, km) : null, goal = wfl ? carTime(km) : r.goal || null;
+  if (easy) return { r, km, easy, segs: [{ from: 0, to: km, kind: 'easy', pace: tp && !r.trail ? tp.easy : null, hr: z ? z[2] - 1 : null }] };
+  const rp = racePred(r, tp), pred = rp ? rp[1] : null, goal = wfl ? carTime(km) : r.goal || null; // im Dunkeln aufs langsame Ende
   const time = pred && goal ? Math.max(pred, goal) : pred || goal;
   if (!time) return { r, km, none: true };
   const def = RP[r.dist], f = km / SEASON.dist[r.dist].km, cuts = [];
   for (const c of def.cut) { const v = Math.max((cuts.at(-1) || 0) + 1, Math.round(c * f)); if (v >= km) break; cuts.push(v); }
   const b = [0, ...cuts, km], n = b.length - 1, P = time / km;
   const kind = i => n === 1 ? 'mid' : i === 0 ? 'start' : i === n - 1 ? (wfl ? 'wfl' : 'end') : i === 1 ? 'mid' : 'hold';
+  // Trail: kein Tempo je km (Anstiege, Untergrund) – realistische Zeit als Bereich, Abschnitte nur mit Pulsgrenze
+  if (r.trail) return { r, km, trail: true, tr: racePred(r, tp), goal, segs: b.slice(0, -1).map((from, i) => { const k = kind(i), cap = def.hr[k]; return { from, to: b[i + 1], kind: k, hr: cap && z ? hrAt(cap) : null, pace: null }; }) };
   const len = i => b[i + 1] - b[i], so = (def.start[0] + def.start[1]) / 2, eo = wfl ? 0 : 5;
   const midLen = b.slice(0, -1).reduce((a, _, i) => a + (['mid', 'hold'].includes(kind(i)) ? len(i) : 0), 0);
   // Mitte gleicht den ruhigeren Start und den schnelleren Schluss aus, damit die Endzeit stimmt
@@ -2706,12 +2747,17 @@ function racePlanHtml(p) {
   let head;
   if (p.none) head = T('Für den Rennplan unter <b>Bestzeiten</b> ein Ergebnis oder beim Rennen eine Zielzeit eintragen.', 'For the race plan enter a result under <b>Best times</b> or a goal time for the race.');
   else if (p.easy) head = `<b>${T('Locker mitlaufen', 'Run it easy')}</b> · ${esc(p.easy)}`;
-  else {
+  else if (p.trail) {
+    const tr = p.tr, goal = p.goal ? (tr && p.goal < tr[0] ? T(` Ziel ${hms(p.goal)} ist da sportlich – lauf nach Puls, nicht auf die Uhr.`, ` Goal ${hms(p.goal)} is ambitious there – run by heart rate, not by the clock.`) : tr ? T(` Ziel ${hms(p.goal)} passt dazu.`, ` Goal ${hms(p.goal)} fits.`) : '') : '';
+    head = (tr ? `<b>${T(`Realistisch ${predText(tr)}`, `Realistic ${predText(tr)}`)}</b> · ${esc(trailWhy(r) + goal)}` : `<b>${T(`Ziel ${hms(p.goal)}`, `Goal ${hms(p.goal)}`)}</b> · ${T('Für eine realistische Zeit unter <b>Bestzeiten</b> ein Ergebnis eintragen.', 'For a realistic time enter a result under <b>Best times</b>.')}`)
+      + ' ' + T('Nach Puls und Gefühl statt Tempo: steile Anstiege zügig gehen.', 'By heart rate and feel instead of pace: walk steep climbs briskly.') + ' ' + esc(safeTip(r));
+  } else {
     const why = r.fmt === 'wfl' ? (p.pred && p.pred > p.goal ? T(`Deine Form reicht noch nicht ganz bis ${kmText(p.km)} km – Plan auf dein Formtempo.`, `Your form doesn’t quite reach ${kmText(p.km)} km yet – plan at your form pace.`) : T(`So eingeteilt, dass dich das Catcher Car erst bei ${kmText(p.km)} km einholt.`, `Paced so the Catcher Car only catches you at ${kmText(p.km)} km.`))
       : p.pred && p.goal ? (p.pred > p.goal ? T(`Ziel ${hms(p.goal)} gibt deine Form noch nicht her (Prognose ${hms(p.pred)}) – der Plan läuft auf die Prognose, sonst wird’s hinten raus zäh.`, `Your form doesn’t support the goal ${hms(p.goal)} yet (prediction ${hms(p.pred)}) – the plan uses the prediction, otherwise the end gets tough.`) : T(`Auf dein Ziel – die Form gibt ${hms(p.pred)} her, das ist Reserve für den Schluss.`, `At your goal – your form supports ${hms(p.pred)}, that’s reserve for the end.`))
       : p.pred ? T('Prognose aus deiner aktuellen Form.', 'Prediction from your current form.') : T('Aus deiner Zielzeit – mit einem Ergebnis unter Bestzeiten rechnet der Plan mit deiner Form.', 'From your goal time – with a result under Best times the plan uses your form.');
-    head = `<b>${T(`Plan auf ${hms(p.time)} · Ø ${hms(p.time / p.km)} /km`, `Plan for ${hms(p.time)} · avg ${hms(p.time / p.km)} /km`)}</b> · ${why}`;
+    head = `<b>${T(`Plan auf ${hms(p.time)} · Ø ${hms(p.time / p.km)} /km`, `Plan for ${hms(p.time)} · avg ${hms(p.time / p.km)} /km`)}</b> · ${why}${r.dark ? ' ' + esc(trailWhy(r) + ' ' + safeTip(r)) : ''}`;
   }
+  if (p.trail) Object.assign(note, { mid: T('gleichmäßige Anstrengung – bergauf kleine Schritte', 'steady effort – short steps uphill'), hold: T('Anstrengung halten – ab hier wird’s zäh', 'hold the effort – this is where it gets tough') });
   const segs = p.segs ? `<ol class="rpsegs">${p.segs.map(s => `<li><span class="rpkm">km ${kmR(s.from)}–${kmR(s.to)}</span><span class="rpval"><span><b>${s.pace ? s.pace[0] === null ? T(`schneller als ${hms(s.pace[1])}`, `faster than ${hms(s.pace[1])}`) : `${hms(s.pace[0])}–${hms(s.pace[1])}` : T('nach Gefühl', 'by feel')}${s.pace ? ' /km' : ''}</b>${s.hr ? ` · <b>${T('Puls', 'HR')} ≤ ${s.hr}</b>` : ''}</span><small>${esc(note[s.kind])}</small></span></li>`).join('')}</ol>` : '';
   return `<div class="rprace"><p class="rptitle"><b>${esc(r.name)}</b> <span class="prio prio-${r.prio}">${prioText(r.prio)}</span><small>${esc(raceWhen(r))} · ${esc(raceLabel(r))}</small></p><p class="rphead">${head}</p>${segs}</div>`;
 }
@@ -2797,7 +2843,7 @@ function saveStartResult(id, i = 0) {
     time = readTime('srestime' + s);
     if (time === null || Number.isNaN(time)) { markTime('srestime' + s, true); toast(T('Bitte die Zeit eintragen (Minuten und Sekunden höchstens 59).', 'Please enter the time (minutes and seconds at most 59).')); return; }
   }
-  storeResult({ id: uid(), date: r.date, km, time, dist: r.km || r.fmt ? null : r.dist, name: r.name, race: r.id });
+  storeResult(Object.assign({ id: uid(), date: r.date, km, time, dist: r.km || r.fmt ? null : r.dist, name: r.name, race: r.id }, r.trail ? { trail: true } : {}));
   renderStart();
 }
 /* Startseite: ab dem Tag nach einem geplanten Lauf nach den km fragen, bis er eingetragen ist, damit die Wochen-km stimmen.
@@ -4296,7 +4342,7 @@ $('runcontent').addEventListener('input', e => {
   if (t.id === 'bestdist') { $('bestkmfield').classList.toggle('hide', t.value !== 'custom'); return; }
   if (t.id === 'bestfrom') { bestPrefill(t.value); return; }
   if (t.id === 'racedist') { syncRaceForm(true); return; }
-  if (t.id === 'racekm' || t.id === 'racedate' || t.id === 'raceprio') { syncRaceForm(false); return; }
+  if (['racekm', 'racedate', 'raceprio', 'racesurf', 'racehm', 'racedark'].includes(t.id)) { syncRaceForm(false); return; }
   if (t.closest && t.closest('#pctime') || t.id === 'pcdist' || t.id === 'pckm') { renderPace(); return; }
   if (!t.dataset || !t.dataset.wk) return;
   const v = kmNum(t.value), bad = Number.isNaN(v);
