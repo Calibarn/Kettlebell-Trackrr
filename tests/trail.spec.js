@@ -32,7 +32,7 @@ test('realistische Zeit: Trail mit Höhenmetern, im Dunkeln langsamer – auf de
   expect(r.dark).toEqual(r.exp.dark);
   expect(r.roadDark).toEqual(r.exp.roadDark);
   expect(r.label).toBe('11 km · Trail · 120 Hm · im Dunkeln');
-  expect(r.why).toBe('11 km mit 120 Hm zählen wie 12,2 km auf der Straße, dazu bis zu 10 % für den Untergrund. Im Dunkeln mit Stirnlampe noch einmal 10–20 % dazu.');
+  expect(r.why).toBe('11 km mit 120 Hm zählen wie 12,2 km auf der Straße, dazu bis zu 10\u00a0% für den Untergrund. Im Dunkeln mit Stirnlampe noch einmal 10–20\u00a0% dazu.');
   // gespeichert wird nur, was gültig ist
   expect(await page.evaluate(() => [
     validRace({ id: 'a', name: 'A', date: '2026-11-29', dist: '10k', prio: 'A', trail: true, hm: 120, dark: true }),
@@ -55,7 +55,7 @@ test('Formular: Trail und Dunkel wählen, Höhenmeter eintragen – die realisti
   await page.fill('#racehm', '120');
   await expect(page.locator('#racetrailinfo')).toContainText(/^Realistisch ca\. 1:0\d–1:\d\d h\. 11 km mit 120 Hm zählen wie 12,2 km auf der Straße/);
   await page.selectOption('#racedark', 'dark');
-  await expect(page.locator('#racetrailinfo')).toContainText('Im Dunkeln mit Stirnlampe noch einmal 10–20 % dazu.');
+  await expect(page.locator('#racetrailinfo')).toContainText('Im Dunkeln mit Stirnlampe noch einmal 10–20\u00a0% dazu.');
   // Höhenmeter müssen eine ganze Zahl sein
   await page.fill('#racehm', '12,5');
   await page.click('#racesave');

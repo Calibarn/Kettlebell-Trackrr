@@ -1579,9 +1579,9 @@ const predText = p => {
   return a >= 60 ? `${h(a)}–${h(b)} h` : b < 60 ? `${a}–${b} ${mn}` : `${a} ${mn} – ${h(b)} h`;
 };
 // Woher der Bereich kommt: „11 km mit 120 Hm zählen wie 12,2 km auf der Straße …“
-const trailWhy = r => [r.trail ? (r.hm ? T(`${kmText(raceKm(r))} km mit ${r.hm} Hm zählen wie ${kmText(Math.round(effortKm(r) * 10) / 10)} km auf der Straße, dazu bis zu 10 % für den Untergrund.`, `${kmText(raceKm(r))} km with ${r.hm} m of climbing count like ${kmText(Math.round(effortKm(r) * 10) / 10)} km on the road, plus up to 10 % for the terrain.`)
+const trailWhy = r => [r.trail ? (r.hm ? T(`${kmText(raceKm(r))} km mit ${r.hm} Hm zählen wie ${kmText(Math.round(effortKm(r) * 10) / 10)} km auf der Straße, dazu bis zu 10 % für den Untergrund.`, `${kmText(raceKm(r))} km with ${r.hm} m of climbing count like ${kmText(Math.round(effortKm(r) * 10) / 10)} km on the road, plus up to 10 % for the terrain.`)
   : T('Ohne Höhenmeter nur mit Aufschlag für den Untergrund – mit den Höhenmetern aus der Ausschreibung oder der Strecken-App wird’s genauer.', 'Without elevation only with a surcharge for the terrain – with the climbing from the race info or your route app it gets more precise.')) : '',
-  r.dark ? (r.trail ? T('Im Dunkeln mit Stirnlampe noch einmal 10–20 % dazu.', 'In the dark with a headlamp another 10–20 % on top.') : T('Im Dunkeln bis zu 5 % dazu.', 'In the dark up to 5 % on top.')) : ''].filter(Boolean).join(' ');
+  r.dark ? (r.trail ? T('Im Dunkeln mit Stirnlampe noch einmal 10–20 % dazu.', 'In the dark with a headlamp another 10–20 % on top.') : T('Im Dunkeln bis zu 5 % dazu.', 'In the dark up to 5 % on top.')) : ''].filter(Boolean).join(' ');
 // Wo man sich etwas brechen kann: lieber langsamer
 const safeTip = r => r.trail ? T(`Bergab${r.dark ? ' und im Dunkeln' : ''}: kurze Schritte, Blick 3–5 m voraus – lieber eine Minute verlieren als umknicken.`, `Downhill${r.dark ? ' and in the dark' : ''}: short steps, look 3–5 m ahead – better lose a minute than twist an ankle.`)
   : r.dark ? T('Im Dunkeln: Bordsteine, Kanten und nasses Laub im Blick – lieber etwas langsamer als stürzen.', 'In the dark: watch kerbs, edges and wet leaves – better a bit slower than a fall.') : '';
