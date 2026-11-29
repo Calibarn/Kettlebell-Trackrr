@@ -2110,7 +2110,9 @@ const EN_TEXT = {
 "Hand am Kopf, aufrecht": "hand at head, upright",
 "seitlich zur Ferse": "sideways to the heel",
 "Core: Fersen tippen im Kniestand": "Core: kneeling heel taps",
-"Im Core-Plan gibt es eine vierte Übung ohne Kugel: Fersen tippen im Kniestand – Seitneigung für die schrägen Bauchmuskeln, die bisher fehlte. Dafür sind es jetzt 4 Runden = 16 Minuten statt 5 × 3 = 15.": "The core plan has a fourth exercise without the bell: kneeling heel taps – lateral flexion for the obliques, which was missing so far. In return it is now 4 rounds = 16 minutes instead of 5 × 3 = 15."
+"Im Core-Plan gibt es eine vierte Übung ohne Kugel: Fersen tippen im Kniestand – Seitneigung für die schrägen Bauchmuskeln, die bisher fehlte. Dafür sind es jetzt 4 Runden = 16 Minuten statt 5 × 3 = 15.": "The core plan has a fourth exercise without the bell: kneeling heel taps – lateral flexion for the obliques, which was missing so far. In return it is now 4 rounds = 16 minutes instead of 5 × 3 = 15.",
+"Kraft fürs Jahreshighlight": "Strength for the season highlight",
+"Ist ein Jahreshighlight eingetragen, wählen die wechselnden Krafttage in seinem Block gezielt nach Phase statt „am längsten her“: Grundlage Kraft aufbauen, Aufbau Läufer-Kraft zuerst, spezifisch halten, Tapering und Rennwoche ohne Beine, danach erst mal leicht. Vor dem Highlight heißt es ab der spezifischen Phase „halten statt steigern“: gleiches Gewicht, je Übung 1 Satz weniger, keine Vorschläge für mehr. Bei jedem A-Rennen gilt: Tapering, Rennwoche und die erste Woche danach ohne schwere Beine.": "If a season highlight is entered, the rotating strength days in its block pick by phase instead of “longest ago”: foundation builds strength, build puts runner strength first, specific maintains, taper and race week without legs, then light for a while. Before the highlight, from the specific phase on it’s “maintain, don’t increase”: same weight, 1 set less per exercise, no suggestions for more. For every A race: taper, race week and the first week after without heavy legs."
 };
 const EN_HTML = {
 "Kraft · Laufen · Mobility": "Strength · Running · Mobility",

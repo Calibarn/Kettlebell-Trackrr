@@ -589,14 +589,25 @@ function progressNotes(e, prev) {
   if (e.mode === 'tabata' || e.mode === 'emom') { if (e.total >= e.of) out.push(T(`✓ Alle ${e.of} ${e.mode === 'emom' ? 'Minuten' : 'Intervalle'} geschafft.`, `✓ All ${e.of} ${e.mode === 'emom' ? 'minutes' : 'intervals'} done.`)); }
   else if (!prev.length) out.push(T('Erste Einheit mit diesem Aufbau – ab jetzt wird verglichen.', 'First session with this setup – from now on it will be compared.'));
   else { const best = prev.reduce((a, b) => b.total > a.total ? b : a); if (e.total > best.total) out.push(T(`🏆 Neuer Bestwert: ${totalText(e)} (vorher ${totalText(best)}).`, `🏆 New best: ${totalText(e)} (before ${totalText(best)}).`)); }
-  if (e.mode === 'sets') exList().forEach((x, i) => { const a = setsAdvice(e, i); if (a) out.push(`↑ ${tr(x.name)}: ${a.text}`); });
-  const t = intervalAdvice(); if (t) out.push('↑ ' + t.text);
+  if (e.mode === 'sets' && !strengthHold()) exList().forEach((x, i) => { const a = setsAdvice(e, i); if (a) out.push(`↑ ${tr(x.name)}: ${a.text}`); });
+  const t = strengthHold() ? null : intervalAdvice(); if (t) out.push('↑ ' + t.text);
   return out;
 }
 function renderPlanHint() {
-  const a = sessionActive() ? null : intervalAdvice(), el = $('planhint');
-  el.classList.toggle('hide', !a);
-  el.innerHTML = a ? `<span>↑ ${esc(a.text)}</span><button class="btn small primary" type="button" id="planhintbtn">${esc(a.btn)}</button>` : '';
+  const h = sessionActive() ? null : strengthHold(), a = sessionActive() || h ? null : intervalAdvice(), el = $('planhint');
+  el.classList.toggle('hide', !a && !h);
+  el.innerHTML = h ? `<span>${esc(h)}</span>` : a ? `<span>↑ ${esc(a.text)}</span><button class="btn small primary" type="button" id="planhintbtn">${esc(a.btn)}</button>` : '';
+}
+/* Vor dem Rennen halten statt steigern (ab 1.14): Tapering, Rennwoche und erste Woche danach bei jedem A-Rennen,
+   beim Jahreshighlight schon ab der spezifischen Phase – dann keine „bereit für mehr“-Vorschläge. */
+function strengthHold() {
+  const x = mod('laufen') ? weekOf(localDay()) : null; if (!x || !x.target) return null;
+  const n = x.target.name;
+  if (x.a) return T(`Rennwoche ${n}: Kraft nur leicht, Beine schonen – nicht steigern.`, `Race week ${n}: strength light only, spare your legs – no increases.`);
+  if (x.phase === 'taper') return T(`Tapering vor ${n}: ohne schwere Beinübungen, nicht steigern.`, `Taper before ${n}: no heavy leg exercises, no increases.`);
+  if (x.phase === 'recover' && x.k === 0) return T(`Erholung nach ${n}: erst mal leicht und ohne schwere Beine.`, `Recovery after ${n}: light and without heavy legs for now.`);
+  if (x.phase === 'spec' && isTop(x.target)) return T(`Spezifische Phase vor deinem Jahreshighlight ${n}: Kraft halten – gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern.`, `Specific phase before your season highlight ${n}: maintain strength – same weight, 1 set less per exercise, no increases.`);
+  return null;
 }
 
 /* ---------- Darstellung ---------- */
@@ -794,7 +805,7 @@ function renderList() {
     let lastTxt = T('Noch kein Eintrag', 'No entry yet');
     const j = last ? lastIdx(last, i) : -1;
     if (j >= 0 && Array.isArray(last.sets) && last.sets[j]) lastTxt = `${T('Zuletzt', 'Last')} (${dateGerman(last.date)}): ${last.sets[j].map(r => r ?? '–').join(' / ')}${last.stages && last.stages[j] ? ' · ' + esc(tr(last.stages[j])) : ''} · ${esc(cfgText(last.cfg[j]))}${last.names && last.names[j] !== x.name ? ' · ' + esc(tr(last.names[j])) : ''}`;
-    const adv = setsAdvice(last, i);
+    const adv = strengthHold() ? null : setsAdvice(last, i); // vor dem Rennen halten statt steigern
     const advHtml = adv ? `<div class="advice"><span>${T('↑ Alle Sätze an der Obergrenze – bereit für mehr:', '↑ All sets at the upper limit – ready for more:')} <b>${esc(adv.text)}</b></span>${adv.stage ? `<button type="button" class="btn small" data-advance="${sl.id}" data-to="${esc(adv.stage)}">${T('Übernehmen', 'Apply')}</button>` : adv.lvl ? `<button type="button" class="btn small" data-lvlup="${sl.id}" data-to="${adv.lvl}">${T('Übernehmen', 'Apply')}</button>` : ''}</div>` : '';
     const em = sl.emom ? '<div class="timedctl" style="padding:8px 0 0"><button type="button" class="btn small primary" id="emomstart">' + T('▶ EMOM starten', '▶ Start EMOM') + '</button><strong class="stepclock" id="emomclock">03:00</strong></div><p class="tiny" id="emominfo"></p>' : '';
     html += `<div class="setcard"><div class="sethead"><button type="button" class="setname" data-ex="${i}">${esc(tr(sl.stages && /^Bulgarian/.test(st) ? 'Bulgarian Split Squat' : x.name))} <span class="info">ⓘ</span></button><span class="setmeta">${esc(tr(x.reps))}</span></div><div class="setmeta">${esc(x.gearText)} · ${esc(x.note)}</div>${stageSel}<div class="setrow">${inputs}</div><div class="setmeta">${lastTxt}</div>${advHtml}${em}</div>`;
@@ -993,11 +1004,16 @@ const MOD_LABEL = () => ({ kraft: T('Kraft', 'Strength'), laufen: T('Laufen', 'R
 const modChips = () => `<p class="tiny">${T('Was machst du? Abgewähltes verschwindet aus Leiste, Startseite und Profil.', 'What do you do? Deselected parts disappear from the bar, home screen and profile.')}</p><div class="chips" role="group" aria-label="${T('Bereiche', 'Areas')}">${['kraft', 'laufen', 'mobility'].map(k => `<button type="button" class="chip" data-modtoggle="${k}" aria-pressed="${mod(k)}">${MOD_LABEL()[k]}</button>`).join('')}</div>`;
 // Profil: welche Pläne im Wechsel sind – der, der am längsten her ist, zuerst
 function rotHint() {
-  const pool = rotPool(), last = rotLast(addDays(localDay(), 1));
+  const pool = rotPool(), last = rotLast(addDays(localDay(), 1)), top = mod('laufen') ? races.find(r => isTop(r) && r.date >= localDay() && planTargets().includes(r)) : null;
   if (!pool.length) return T('Wechselnd: Jeder Plan, den du machen kannst, steht schon fest an einem Tag – dort gilt „frei“.', 'Rotating: every plan you can do is already fixed on a day – “free” applies there.');
+  // im Block des Highlights: die Pläne dieser Woche nach Phase statt der Reihenfolge
+  const x = weekOf(localDay());
+  if (prepTop(x)) { const days = WEEK_ORDER.filter(wd => strengthDays().includes(wd) && profile.week.strengthPlan[wd] === 'rot').map(wd => { const pk = dayPlan(wd, addDays(x.week, dayIdx(wd))); return `${WD[wd]} ${pk ? tr(PLANS[pk].tab) : '–'}`; }).join(', ');
+    return T(`Wechselnd – Vorbereitung auf ${x.target.name} (${SEASON.phase[phaseKey(x)][0]}): diese Woche ${days}. Grundlage Kraft aufbauen, Aufbau Läufer-Kraft zuerst, spezifisch halten, Tapering und Rennwoche ohne Beine; danach wieder der Reihe nach.`, `Rotating – preparation for ${x.target.name} (${SEASON.phase[phaseKey(x)][0]}): this week ${days}. Foundation builds strength, build puts runner strength first, specific maintains, taper and race week without legs; afterwards back to the usual rotation.`); }
   const order = pool.slice().sort((a, b) => (last[a] || '').localeCompare(last[b] || '')).map(pk => tr(PLANS[pk].tab)).join(' → ');
   return T(`Wechselnd: immer der Plan, der am längsten her ist – als Nächstes ${order}, dann von vorn. Fällt einer aus, bleibt er vorne und kommt am nächsten Wechseltag.`, `Rotating: always the plan you did longest ago – next ${order}, then from the start. If one is skipped, it stays at the front and comes on the next rotating day.`)
-    + (mod('laufen') ? T(' Am Tag vor der Qualität und an Tagen mit Qualität oder Longrun nur Pläne ohne schwere Beinarbeit.', ' On the day before the quality session and on days with quality or long run only plans without heavy leg work.') : '');
+    + (mod('laufen') ? T(' Am Tag vor der Qualität und an Tagen mit Qualität oder Longrun nur Pläne ohne schwere Beinarbeit.', ' On the day before the quality session and on days with quality or long run only plans without heavy leg work.') : '')
+    + (top ? T(` Im Block deines Jahreshighlights ${top.name} wählt der Wechsel gezielt nach Phase: Grundlage Kraft aufbauen (Läufer, Ganzkörper, Oberkörper, Zirkel, Hüfte, Rumpf), Aufbau Läufer-Kraft zuerst, spezifisch halten, Tapering und Rennwoche ohne Beine.`, ` In the block of your season highlight ${top.name} the rotation picks by phase: foundation builds strength (runner, full body, upper body, circuit, hips, core), build puts runner strength first, specific maintains, taper and race week without legs.`) : '');
 }
 // Routine für einen Mobility-Tag: festgelegt, sonst die zuletzt genutzte, sonst die erste
 function mobRoutineOn(wd) { const id = profile.week.mobilityPlan[wd], last = getMobLog().at(-1); return MOBILITY.routines.find(r => r.id === id) || (last && MOBILITY.routines.find(r => r.title === last.t)) || MOBILITY.routines[0]; }
@@ -1971,17 +1987,60 @@ const dayPlan = (d, date) => { if (vacation()) return 'hotel'; const pk = profil
    Ab heute werden die Wechseltage bis zum gefragten Datum durchgespielt; ist an einem Tag schon etwas eingetragen, gilt das. */
 const rotPool = () => PLAN_ORDER.filter(pk => planOwned(pk) && !PLANS[pk].vacationOnly && !Object.values(profile.week.strengthPlan).includes(pk));
 function rotLast(before) { const last = {}; for (const e of saved) if (e.date < before && !(last[e.plan] >= e.date)) last[e.plan] = e.date; return last; }
+/* Phase einer Woche im Saisonplan – für Kraft reicht, was aus den Rennen folgt (Phase, Ziel, Rennwoche, Erholungswoche k).
+   Einmal je Stand der Rennen und Tag gerechnet: dayPlan läuft für jeden Krafttag jeder Woche (Wochenplan, Kalender-Export). */
+let phaseMemo = { key: '', S: null };
+function weekOf(date) {
+  const key = JSON.stringify([localDay(), races.map(r => [r.id, r.date, r.dist, r.prio, r.top, r.km, r.fmt])]);
+  if (phaseMemo.key !== key) phaseMemo = { key, S: seasonPlan() };
+  const wk = weekStart(date), x = phaseMemo.S.weeks.find(w => w.week === wk);
+  if (x) return x;
+  // nach dem letzten Rennen endet der Plan – die Erholungswochen gibt es trotzdem
+  const r = planTargets().filter(t => weekStart(t.date) < wk).at(-1), k = r ? weeksBetween(weekStart(r.date), wk) - 1 : -1;
+  return r && k < SEASON.dist[r.dist].recover.length ? { week: wk, phase: 'recover', k, target: r, b: [], a: null } : null;
+}
+// Kraft ohne schwere Beine: Tapering, Rennwoche und erste Woche nach einem A-Rennen (jedes Ziel des Plans)
+const legsRest = x => !!x && mod('laufen') && (x.phase === 'taper' || !!x.a || (x.phase === 'recover' && x.k === 0));
+/* Explizite Vorbereitung aufs Jahreshighlight (ab 1.14): In dessen Block wählt „wechselnd“ die Pläne nach der Phase statt nach „am längsten her“.
+   Je Woche der Reihe nach aus der Liste der Phase (feste Pläne anderer Tage und fehlende Geräte fallen raus, was in der Woche schon gemacht
+   ist, auch); an Tagen ohne schwere Beine der erste passende ohne Beinarbeit. Läufer-Kraft vorne, Konditionszirkel nur in der Grundlage. */
+const PREP_PLANS = {
+  base: ['run', 'wed', 'sun', 'amrap', 'mini', 'core'],      // Grundlage: Kraft aufbauen – Läufer, Ganzkörper, Oberkörper, ein Zirkel, Hüfte, Rumpf
+  build: ['run', 'sun', 'mini', 'core', 'wed'],              // Aufbau: mehr km – Läufer-Kraft zuerst, Ganzkörper seltener
+  spec: ['run', 'core', 'sun', 'sitcore'],                   // spezifisch: halten – die Härte kommt vom Laufen
+  taper: ['sun', 'core', 'standcore'],                       // Tapering: ohne Beine
+  race: ['office', 'standcore'],                             // Rennwoche: leicht, Haltung und Rumpf
+  rec0: ['office', 'sun', 'core'],                           // erste Woche danach: ohne Beine
+  recover: ['sun', 'wed', 'mini', 'core']                    // danach langsam wieder aufbauen
+};
+const prepKey = x => x.a ? 'race' : x.phase === 'recover' ? (x.k === 0 ? 'rec0' : 'recover') : PREP_PLANS[x.phase] ? x.phase : null;
+const prepTop = x => !!x && mod('laufen') && !!x.target && isTop(x.target) && !!prepKey(x);
+function prepWeek(x, noLegs) {
+  const w = profile.week, pool = rotPool(), list = PREP_PLANS[prepKey(x)].filter(pk => pool.includes(pk)), out = {};
+  if (!list.length) return null;
+  const today = localDay(), doneWeek = new Set(saved.filter(e => e.date >= x.week && e.date < addDays(x.week, 7) && e.date <= today).map(e => e.plan));
+  let left = list.filter(pk => !doneWeek.has(pk)); if (!left.length) left = list.slice();
+  for (const wd of WEEK_ORDER) {
+    if (!strengthDays().includes(wd) || w.strengthPlan[wd] !== 'rot') continue;
+    if (!left.length) left = list.slice();
+    const easy = noLegs(wd, addDays(x.week, dayIdx(wd))) ? left.find(pk => NO_LEGS.includes(pk)) || list.find(pk => NO_LEGS.includes(pk)) : null, pk = easy || left[0];
+    out[wd] = pk; left = left.filter(p => p !== pk);
+  }
+  return out;
+}
 function rotPlan(date) {
-  const w = profile.week, pool = rotPool(), today = localDay(), start = date < today ? date : today, last = rotLast(start);
+  const w = profile.week, pool = rotPool(), today = localDay(), start = date < today ? date : today, last = rotLast(start), prep = {};
   if (!pool.length) return null;
   const q = mod('laufen') ? [w.quality, ...w.extras.filter(e => e.type === 'quality').map(e => e.d)].filter(d => d !== null) : [];
-  const noLegs = wd => q.includes(wd) || q.includes((wd + 1) % 7) || (mod('laufen') && w.long === wd);
+  const noLegs = (wd, d) => q.includes(wd) || q.includes((wd + 1) % 7) || (mod('laufen') && w.long === wd) || legsRest(weekOf(d));
   for (let d = start; ; d = addDays(d, 1)) {
     const wd = new Date(d + 'T12:00:00').getDay(), done = d <= today ? saved.filter(e => e.date === d).sort((a, b) => String(a.at || '').localeCompare(String(b.at || ''))) : [];
     let pk = null;
     if (strengthDays().includes(wd) && w.strengthPlan[wd] === 'rot') {
-      const easy = noLegs(wd) ? pool.filter(p => NO_LEGS.includes(p)) : [], cand = easy.length ? easy : pool;
-      pk = done.length ? done[0].plan : cand.reduce((a, b) => (last[b] || '') < (last[a] || '') ? b : a);
+      const x = weekOf(d), wk = weekStart(d);
+      if (prepTop(x) && !(wk in prep)) prep[wk] = prepWeek(x, noLegs);
+      const easy = noLegs(wd, d) ? pool.filter(p => NO_LEGS.includes(p)) : [], cand = easy.length ? easy : pool;
+      pk = done.length ? done[0].plan : prep[wk] && prep[wk][wd] ? prep[wk][wd] : cand.reduce((a, b) => (last[b] || '') < (last[a] || '') ? b : a);
       last[pk] = d;
     }
     for (const e of done) last[e.plan] = d;
@@ -2023,7 +2082,7 @@ function weekSchedule(x) {
     const sug = kmRound(x.long), own = x.noLong ? null : longSet[x.week] || null, lv = own || sug;
     add(w.long, 'long', x.noLong ? T('Locker oder frei', 'Easy or rest') : own ? T(`Longrun ${kmText(own)} km · selbst gesetzt`, `Long run ${kmText(own)} km · set by you`) : lv ? T(`Longrun ca. ${lv} km`, `Long run approx. ${lv} km`) : T('Longrun', 'Long run'), weekLongNote(x), x.noLong ? {} : { km: lv || null, suggested: sug || null, own: !!own, week: x.week });
   }
-  for (const d of strengthDays()) if (!x.a || before(d, 2)) add(d, 'strength', strengthTitle(d, addDays(x.week, dayIdx(d))), x.a ? T('leicht, keine schweren Beinübungen', 'light, no heavy leg exercises') : x.phase === 'taper' ? T('ohne schwere Beinübungen', 'without heavy leg exercises') : x.phase === 'recover' ? T('leicht', 'light') : '');
+  for (const d of strengthDays()) if (!x.a || before(d, 2)) add(d, 'strength', strengthTitle(d, addDays(x.week, dayIdx(d))), x.a ? T('leicht, keine schweren Beinübungen', 'light, no heavy leg exercises') : x.phase === 'taper' ? T('ohne schwere Beinübungen', 'without heavy leg exercises') : x.phase === 'recover' ? (x.k === 0 ? T('leicht, ohne schwere Beinübungen', 'light, without heavy leg exercises') : T('leicht', 'light')) : x.phase === 'spec' && isTop(x.target) ? T('halten: gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern', 'maintain: same weight, 1 set less per exercise, no increases') : '');
   // Weitere Einheiten: lockerer Lauf, zweite Qualität (die andere Einheit der Woche; in Erholung, Tapering und B-Rennwoche locker) oder anderes
   w.extras.forEach((e, i) => {
     const key = 'x' + i;

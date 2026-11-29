@@ -82,3 +82,52 @@ test('Profil: „wechselnd“ wählbar, mit Reihenfolge; Startseite und Wochenpl
   await expect(page.locator('#planschedule .row.sched-strength', { hasText: 'Mi' })).toContainText('Kraft · Tabata');
   expect(await page.evaluate(() => planIcs(seasonPlan()))).toContain('SUMMARY:Kraft · AMRAP'); // nächster Mittwoch
 });
+
+// Ab 1.14: Mit Jahreshighlight wählt „wechselnd“ in dessen Block gezielt nach Phase (explizite Vorbereitung) statt „am längsten her“
+test('Jahreshighlight: Wechsel nach Phase – Grundlage, Aufbau, spezifisch, Tapering, Rennwoche, Erholung', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-30T10:00:00+01:00'));
+  await page.reload();
+  const r = await page.evaluate(() => {
+    profile.kit.mini = true; profile.kit.vacation = null;
+    races = [{ id: 'c', name: 'Cardiff', date: '2027-03-07', dist: 'hm', prio: 'A', goal: null, km: null, top: true }]; persistRaces();
+    Object.assign(profile.week, { runner: 'runner', quality: 2, long: 0, group: null, extras: [], strength: [3, 5, 6], strengthPlan: { 3: 'rot', 5: 'rot', 6: 'rot' }, gymNames: {}, gymHard: [], mobility: [], sauna: [], track: false });
+    persistProfile(); saved = [];
+    const wk = w => [3, 5, 6].map(wd => dayPlan(wd, addDays(w, dayIdx(wd))));
+    const out = { phases: ['2026-12-07', '2027-01-04', '2027-02-01', '2027-02-22', '2027-03-01', '2027-03-08'].map(w => weekOf(w).phase + (weekOf(w).a ? '/a' : '')),
+      base: wk('2026-12-07'), base2: wk('2026-12-14'), build: wk('2027-01-04'), spec: wk('2027-02-01'), taper: wk('2027-02-22'), race: wk('2027-03-01').slice(0, 2), rec0: wk('2027-03-08'), before: dayPlan(3, '2026-12-02') };
+    // in der Woche schon Läufer gemacht (Montag): dann nicht noch einmal
+    saved = [{ plan: 'run', date: '2026-11-30', total: 1 }];
+    out.doneRun = wk('2026-11-30');
+    // ohne Highlight: wieder der Reihe nach, im Tapering nur ohne Beine
+    saved = []; delete races[0].top; persistRaces();
+    out.plainTaper = wk('2027-02-22').every(pk => NO_LEGS.includes(pk));
+    out.plainBase = wk('2026-12-07');
+    return out;
+  });
+  expect(r.phases).toEqual(['base', 'build', 'spec', 'taper', 'taper/a', 'recover']);
+  expect(r.base).toEqual(['run', 'wed', 'sun']);
+  expect(r.base2).toEqual(r.base); // jede Woche dieselbe gezielte Reihenfolge
+  expect(r.build).toEqual(['run', 'sun', 'mini']);
+  expect(r.spec).toEqual(['run', 'core', 'sun']);
+  expect(r.taper).toEqual(['sun', 'core', 'standcore']);
+  expect(r.race).toEqual(['office', 'standcore']);
+  expect(r.rec0).toEqual(['office', 'sun', 'core']);
+  expect(r.before).toBe('wed'); // vor dem Block der Reihe nach
+  expect(r.plainTaper).toBe(true);
+  expect(r.plainBase).not.toEqual(['run', 'wed', 'sun']);
+});
+
+test('Jahreshighlight: in der spezifischen Phase halten statt steigern – Hinweis bei Kraft, im Wochenplan und im Profil', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-02-03T10:00:00+01:00')); // Mittwoch, spezifische Phase
+  await page.reload();
+  await page.evaluate(() => {
+    profile.kit.mini = true; profile.kit.kb = [12]; profile.kit.vacation = null;
+    races = [{ id: 'c', name: 'Cardiff', date: '2027-03-07', dist: 'hm', prio: 'A', goal: null, km: null, top: true }]; persistRaces();
+    Object.assign(profile.week, { runner: 'runner', quality: 2, long: 0, group: null, extras: [], strength: [3, 5, 6], strengthPlan: { 3: 'rot', 5: 'rot', 6: 'rot' }, gymNames: {}, gymHard: [], mobility: [], sauna: [], track: false });
+    persistProfile(); saved = []; renderAll(); showArea('kraft');
+  });
+  await expect(page.locator('#planhint')).toHaveText('Spezifische Phase vor deinem Jahreshighlight Cardiff: Kraft halten – gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern.');
+  expect(await page.evaluate(() => weekSchedule(weekOf(localDay())).find(o => o.kind === 'strength' && o.d === 3).detail)).toBe('halten: gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern');
+  await page.evaluate(() => { renderProfile(); showArea('profil'); document.getElementById('sect-week').open = true; });
+  await expect(page.locator('#rothint')).toHaveText('Wechselnd – Vorbereitung auf Cardiff (Spezifisch): diese Woche Mi Läufer, Fr Core, Sa Oberkörper. Grundlage Kraft aufbauen, Aufbau Läufer-Kraft zuerst, spezifisch halten, Tapering und Rennwoche ohne Beine; danach wieder der Reihe nach.');
+});
