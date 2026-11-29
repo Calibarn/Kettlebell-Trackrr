@@ -192,7 +192,7 @@ function stageOf(pk, sl) { if (!sl.stages) return null; const s = stages[slotKey
 /* Reihenfolge nach Position: erst alles im Stehen, dann Knien/Sitzen/Vierfüßler, zum Schluss liegend – nicht ständig hinlegen und aufstehen.
    Innerhalb einer Position bleibt die geplante Reihenfolge (Muskelgruppen wechseln weiter ab). Hängt von der gewählten Variante ab.
    Nicht im Sätze-Plan (Läufer): dort gelten Blöcke und „Zuletzt“ je Platz. */
-const POSE_KNEEL = ['Fire Hydrant mit Miniband', 'Kickback mit Miniband', 'Bird Dog', 'Brustwirbel-Rotation im Vierfüßlerstand', 'Clean & Press im halben Kniestand', 'Pullover im Kniestand', 'Übergabe im Grätschsitz', 'Wrestler-Halo'];
+const POSE_KNEEL = ['Fire Hydrant mit Miniband', 'Kickback mit Miniband', 'Bird Dog', 'Brustwirbel-Rotation im Vierfüßlerstand', 'Clean & Press im halben Kniestand', 'Pullover im Kniestand', 'Übergabe im Grätschsitz', 'Wrestler-Halo', 'Fersen tippen im Kniestand'];
 const POSE_LIE = ['Clamshells', 'Clamshells mit Band', 'Clamshells mit Miniband', 'Hüftheben mit Miniband', 'Dead Bug', 'Dead Bug mit Band', 'Dead Bug mit Kettlebell', 'Dead Bug mit Kurzhantel', 'Floor Press', 'Floor Press mit Kurzhanteln', 'Pullover mit Kurzhantel', 'Squeeze Press mit Kurzhanteln', 'Hüftheben', 'Hüftheben mit Band', 'Kettlebell-Pullover',
   'Schwimmer in Bauchlage', 'Seitstütz', 'Squeeze Press am Boden', 'Unterarmstütz', 'Y-T-W in Bauchlage'];
 const poseOf = name => POSE_LIE.includes(name) ? 2 : POSE_KNEEL.includes(name) ? 1 : 0;

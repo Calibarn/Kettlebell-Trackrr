@@ -167,7 +167,7 @@ test('Tabata: nach drei kompletten Einheiten wird die Steigerung vorgeschlagen',
 
 test('Core: fest mit Kettlebell, egal was bei „Heute dabei“ steht', async ({ page }) => {
   const r = await page.evaluate(() => [1, 2, 4, 7].map(m => { gear = { kb: !!(m & 1), band: !!(m & 2), bw: !!(m & 4) }; return exList('core').map(x => x.g + (x.fallback ? '!' : '')).join(','); }));
-  expect(r).toEqual(Array(4).fill('kb,kb,kb'));
+  expect(r).toEqual(Array(4).fill('kb,kb,kb,bw')); // ab 1.14: Fersen tippen ohne Kugel
   await page.click('[data-gear="kb"]');
   await page.click('[data-plan="core"]');
   await expect(page.locator('#gearbar')).toContainText('Core ist fest mit Kettlebell');
@@ -178,39 +178,41 @@ test('Core: fest mit Kettlebell, egal was bei „Heute dabei“ steht', async ({
 
 test('Core: EMOM läuft automatisch, jede Minute die nächste Übung, Speichern nach dem Cooldown', async ({ page }) => {
   await page.click('[data-plan="core"]');
-  await expect(page.locator('#workoutname')).toHaveText('3 Übungen · 15 Min.');
+  await expect(page.locator('#workoutname')).toHaveText('4 Übungen · 16 Min.');
   await page.click('#btnMain');
   await forward(page, 4 * 60 + 1);
   expect(await page.evaluate(() => phase)).toBe(1);
-  await expect(page.locator('#phase-badge')).toHaveText('Minute 1/15');
+  await expect(page.locator('#phase-badge')).toHaveText('Minute 1/16');
   await expect(page.locator('#stepname')).toHaveText('Clean & Press im halben Kniestand');
-  await expect.poll(() => page.evaluate(() => (__spoken.at(-1) || {}).text)).toBe('EMOM, 15 Minuten. Erste Übung: Clean und Press im halben Kniestand, 5 je Seite.');
+  await expect.poll(() => page.evaluate(() => (__spoken.at(-1) || {}).text)).toBe('EMOM, 16 Minuten. Erste Übung: Clean und Press im halben Kniestand, 5 je Seite.');
   await forward(page, 60);
-  await expect(page.locator('#phase-badge')).toHaveText('Minute 2/15');
+  await expect(page.locator('#phase-badge')).toHaveText('Minute 2/16');
   await expect(page.locator('#stepname')).toHaveText('Pullover im Kniestand');
   await expect.poll(() => page.evaluate(() => (__spoken.at(-1) || {}).text)).toBe('Pullover im Kniestand, 10');
   await forward(page, 120);
-  await expect(page.locator('#ringsub')).toHaveText('Runde 2/5 · 5 je Seite');
+  await expect(page.locator('#stepname')).toHaveText('Fersen tippen im Kniestand');
+  await forward(page, 60);
+  await expect(page.locator('#ringsub')).toHaveText('Runde 2/4 · 5 je Seite');
   await expect.poll(() => page.evaluate(() => (__spoken.at(-1) || {}).text)).toBe('Runde 2. Clean und Press im halben Kniestand, 5 je Seite');
   await forward(page, await page.evaluate(() => durationSecs() - secNow() + 1));
   expect(await page.evaluate(() => phase)).toBe(2);
   await forward(page, 4 * 60 + 1);
-  await expect(page.locator('#rate-progress')).toContainText('Alle 15 Minuten geschafft');
+  await expect(page.locator('#rate-progress')).toContainText('Alle 16 Minuten geschafft');
   const e = await page.evaluate(() => saved.at(-1));
-  expect([e.plan, e.mode, e.total, e.of, e.cfg]).toEqual(['core', 'emom', 15, 15, ['kb:12', 'kb:12', 'kb:12', 'rounds:5']]);
+  expect([e.plan, e.mode, e.total, e.of, e.cfg.at(-1)]).toEqual(['core', 'emom', 16, 16, 'rounds:4']);
   await closeRating(page);
-  await expect(page.locator('#history')).toContainText('15 von 15 Minuten · komplett · 5 Runden');
+  await expect(page.locator('#history')).toContainText('16 von 16 Minuten · komplett · 4 Runden');
 });
 
 test('Core: nach drei kompletten Einheiten eine Runde mehr vorschlagen', async ({ page }) => {
   await page.click('[data-plan="core"]');
   await page.evaluate(() => {
-    for (let i = 0; i < 3; i++) saved.push({ v: 3, id: 'c' + i, date: '2026-10-2' + i, plan: 'core', mode: 'emom', total: 15, of: 15, cfg: currentCfg('core'), names: exList('core').map(x => x.name), at: '2026-10-2' + i + 'T10:00:00Z' });
+    for (let i = 0; i < 3; i++) saved.push({ v: 3, id: 'c' + i, date: '2026-10-2' + i, plan: 'core', mode: 'emom', total: 16, of: 16, cfg: currentCfg('core'), names: exList('core').map(x => x.name), at: '2026-10-2' + i + 'T10:00:00Z' });
     persistEntries(); renderAll();
   });
-  await expect(page.locator('#planhint')).toContainText('bereit für 6 Runden (18 Min.)');
+  await expect(page.locator('#planhint')).toContainText('bereit für 5 Runden (20 Min.)');
   await page.click('#planhintbtn');
-  expect(await page.evaluate(() => [emomCfg().rounds, Math.round(phaseSecs('core', 1) / 60)])).toEqual([6, 18]);
+  expect(await page.evaluate(() => [emomCfg().rounds, Math.round(phaseSecs('core', 1) / 60)])).toEqual([5, 20]);
   await expect(page.locator('#planhint')).toBeHidden();
 });
 
@@ -432,7 +434,7 @@ test('Finisher: Rumpf im Grätschsitz plus Plank als EMOM, 3 Runden = 15 Min., R
   await page.selectOption('[data-icfg="rounds"]', '2');
   expect(await page.evaluate(() => Math.round(phaseSecs('sitcore', 1) / 60))).toBe(10);
   // andere EMOM-Pläne behalten ihre Runden (Core: 4–6)
-  expect(await page.evaluate(() => [emomCfg('core').rounds, emomRounds('core')])).toEqual([5, [4, 5, 6]]);
+  expect(await page.evaluate(() => [emomCfg('core').rounds, emomRounds('core')])).toEqual([4, [4, 5, 6]]); // ab 1.14 vier Übungen, Standard 4 Runden
 });
 
 test('Miniband: Plan nur mit Miniband im Profil, Band-Stärke für alle Übungen, Reihenfolge Stehen → Vierfüßler → Liegen', async ({ page }) => {
