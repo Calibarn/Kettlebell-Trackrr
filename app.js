@@ -1556,7 +1556,7 @@ const validRace = e => isObj(e) && typeof e.id === 'string' && typeof e.name ===
   && (e.km === null || e.km === undefined || okNum(e.km, 1, 100))
   && (e.fmt === undefined || (e.fmt === 'wfl' && okNum(e.km, 1, 100)) || (e.fmt === 'pace' && Number.isInteger(e.km) && e.km >= 1 && e.km <= PACE_RACE.levels))
   && (e.dns === undefined || e.dns === true) && (e.level === undefined || (e.fmt === 'pace' && okNum(e.level, 0, PACE_RACE.levels)))
-  && (e.trail === undefined || e.trail === true) && (e.hm === undefined || (Number.isInteger(e.hm) && e.hm >= 0 && e.hm <= 9999)) && (e.dark === undefined || e.dark === true);
+  && (e.top === undefined || e.top === true) && (e.trail === undefined || e.trail === true) && (e.hm === undefined || (Number.isInteger(e.hm) && e.hm >= 0 && e.hm <= 9999)) && (e.dark === undefined || e.dark === true);
 // Eigene Distanz (z. B. 20 km): geplant wird nach der nächstliegenden Kategorie, angezeigt und gerechnet mit den echten km
 const distForKm = km => km <= 7.5 ? '5k' : km <= 15 ? '10k' : km <= 30 ? 'hm' : 'marathon';
 const raceKm = r => r.km || SEASON.dist[r.dist].km;
@@ -1611,9 +1611,22 @@ let races = racesLoaded.ok; const racesKeep = racesLoaded.keep;
 /* Prioritäten: A = Hauptziel (gewinnt immer), B = Zwischenziel, C = Trainingslauf. Gespeichert wird B als 'M' und C als 'B' –
    so behalten ältere Einträge, Backups und Sync-Dateien ihre Bedeutung (früher gab es nur A und B = Trainingslauf). */
 const PRIO_SHOW = { A: 'A', M: 'B', B: 'C' }, prioText = p => PRIO_SHOW[p] || p, PRIO_RANK = { A: 0, M: 1, B: 2 };
+/* AA = Jahreshighlight (ab 1.14): gespeichert als A mit top: true – so bleibt ein Eintrag auch für ältere Versionen ein gültiges A-Rennen.
+   Nur eines je Kalenderjahr. Ein anderes A-Rennen, das in Vorbereitung, Tapering oder Erholung des Highlights fällt, plant die App dort
+   wie ein B-Rennen mit – das Highlight gewinnt, so wie A gegen B gewinnt. */
+const isTop = r => r.prio === 'A' && r.top === true;
+const prioBadge = r => isTop(r) ? 'AA' : prioText(r.prio), prioCls = r => isTop(r) ? 'AA' : r.prio;
+// Vorbereitung (ab dem ersten Grundlagen-Wochenstart) bis Ende der Erholung eines Rennens; überlappt das Rennen samt seiner Erholung damit?
+const blockSpan = a => { const d = SEASON.dist[a.dist], aw = weekStart(a.date), ph = d.phases; return [addDays(aw, -7 * (ph.base + ph.build + ph.spec + ph.taper - 1)), addDays(aw, 7 * d.recover.length)]; };
+const overlapsBlock = (m, a) => { const dm = SEASON.dist[m.dist], mw = weekStart(m.date), [from, to] = blockSpan(a); return addDays(mw, 7 * dm.recover.length) >= from && mw <= to; };
+const inTopBlock = r => SEASON.dist[r.dist] && races.some(t => t.id !== r.id && isTop(t) && SEASON.dist[t.dist] && overlapsBlock(r, t));
+// Priorität für die Planung: A im Block des Jahreshighlights wird B
+const planPrio = r => r.prio === 'A' && !isTop(r) && inTopBlock(r) ? 'M' : r.prio;
+// je Jahr nur ein Highlight – bleiben nach Import oder Sync zwei übrig, gilt das frühere
+function oneTopPerYear() { const seen = new Set(); for (const r of races) if (r.top !== undefined) { const y = r.date.slice(0, 4); if (!isTop(r) || seen.has(y)) delete r.top; else seen.add(y); } }
 const sortRaces = () => races.sort((a, b) => a.date.localeCompare(b.date) || (PRIO_RANK[a.prio] ?? 9) - (PRIO_RANK[b.prio] ?? 9));
-function persistRaces() { sortRaces(); if (!store(KEYS.races, races.concat(racesKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
-sortRaces();
+function persistRaces() { sortRaces(); oneTopPerYear(); if (!store(KEYS.races, races.concat(racesKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
+sortRaces(); oneTopPerYear();
 // Zeit in drei Feldern (Std/Min/Sek): auf dem iPhone reicht der Ziffernblock, der hat keinen Doppelpunkt
 function timeFields(id, sec, label) {
   const v = sec ? [Math.floor(sec / 3600), Math.floor(sec % 3600 / 60), sec % 60] : null;
@@ -1649,12 +1662,12 @@ function inABlock(m) {
   const dm = SEASON.dist[m.dist]; if (!dm) return false;
   const mw = weekStart(m.date), mEnd = addDays(mw, 7 * dm.recover.length);
   return races.some(a => {
-    const d = a.prio === 'A' && SEASON.dist[a.dist]; if (!d) return false;
+    const d = a.id !== m.id && planPrio(a) === 'A' && SEASON.dist[a.dist]; if (!d) return false;
     const aw = weekStart(a.date), ph = d.phases, from = addDays(aw, -7 * (ph.base + ph.build + ph.spec + ph.taper - 1)), to = addDays(aw, 7 * d.recover.length);
     return mEnd >= from && mw <= to;
   });
 }
-const planTargets = () => races.filter(r => SEASON.dist[r.dist] && (r.prio === 'A' || (r.prio === 'M' && !inABlock(r))));
+const planTargets = () => races.filter(r => SEASON.dist[r.dist] && (planPrio(r) === 'A' || (planPrio(r) === 'M' && !inABlock(r))));
 /* Entlastungswoche nach dem tatsächlichen Training (ab 1.8): wie viele Wochen am Stück vor `start` normal oder mehr gelaufen wurde.
    Eine Woche zählt als Entlastung (und beendet die Zählung), wenn ihre km höchstens 80 % (SEASON.cutShare) des Schnitts der vier
    Wochen davor waren – Entlastungswoche, Tapering, Erholung, Krankheit, Urlaub – oder wenn nichts eingetragen ist.
@@ -1721,7 +1734,7 @@ function seasonPlan(today = localDay(), opt = {}) {
     else if (n) note.push(T(`${r.name} kommt ${gap} Wochen nach ${last.name}: Der Plan bereitet beide zusammen vor. Vorher gilt jede zweite Qualitätseinheit schon ${r.name} (${n} × ⇄ im Saisonplan), Longrun und Wochen-km richten sich nach dem längeren Rennen. Nach der Erholung bleiben ${wk(avail)} gezielt für ${r.name}.`, `${r.name} comes ${gap} weeks after ${last.name}: the plan prepares both together. Before that every second quality session is already for ${r.name} (${n} × ⇄ in the season plan), long run and weekly km follow the longer race. After recovery ${wk(avail)} remain targeted at ${r.name}.`));
     else warn.push(T(`${r.name} kommt ${gap} Wochen nach ${last.name}: Nach der Erholung bleiben nur ${wk(avail)} für ${r.name}, davor ist kein Platz für eigene Einheiten. Besser eines der Rennen als B-Rennen eintragen – dann bekommt das andere einen richtigen Block.`, `${r.name} comes ${gap} weeks after ${last.name}: after recovery only ${wk(avail)} remain for ${r.name}, before that there is no room for its own sessions. Better enter one of the races as a B race – then the other gets a proper block.`));
   }
-  for (const r of races.filter(x => x.prio === 'B' || (x.prio === 'M' && inABlock(x)))) { const i = idx(weekStart(r.date)); if (i >= 0 && i < n) weeks[i].b.push(r); }
+  for (const r of races.filter(x => x.prio === 'B' || (planPrio(x) === 'M' && inABlock(x)))) { const i = idx(weekStart(r.date)); if (i >= 0 && i < n) weeks[i].b.push(r); }
 
   // Vorwärts: Longrun (L) und Wochen-km (W) mit höchstens +10 % pro Woche und Entlastung nach drei Aufbauwochen
   const R = longestIn(today), Ld = loadFor(start);
@@ -1767,7 +1780,7 @@ function seasonPlan(today = localDay(), opt = {}) {
   // (keine Qualität, Longrun ca. 60 %, Wochen-km ca. 70 %). Im Tapering oder in der Erholung des A-Rennens nur locker mit.
   const free = y => y && !y.a && !y.b.length && ['basis', 'base', 'build', 'spec'].includes(y.phase);
   weeks.forEach((x, i) => {
-    const m = x.b.find(b => b.prio === 'M'); if (!m || x.a || x.bSpike || ['taper', 'recover'].includes(x.phase)) return;
+    const m = x.b.find(b => planPrio(b) === 'M'); if (!m || x.a || x.bSpike || ['taper', 'recover'].includes(x.phase)) return;
     x.mRace = m;
     const pre = weeks[i - 1], post = weeks[i + 1];
     if (free(pre)) { pre.mPre = m; if (pre.long) pre.long *= 0.75; if (pre.km) pre.km *= 0.85; }
@@ -1918,11 +1931,33 @@ function weekKey(x, alt = false) {
   const less = x.cut ? fewerReps(txt) : null;
   return (x.cut ? T('kürzer: ', 'shorter: ') : '') + withPace(less ? less.txt : txt, r) + (less ? T(` – statt ${less.n} ×`, ` – instead of ${less.n} ×`) : '') + (tp ? ` (≈ ${hms(tp.interval)} /km)` : '') + (x.phase === 'recover' ? easyPace() : '') + (mix ? T(` · für ${mix.name}`, ` · for ${mix.name}`) : '');
 }
+/* Schlüssel-Longruns vor Halbmarathon und Marathon (ab 1.14, nach einem Video zum Sub-4-Marathon): jeder zweite Longrun bleibt locker,
+   dazwischen drei Formen mit Renntempo – Wechsel-km, Sandwich und zuletzt die Generalprobe. Die km im Renntempo richten sich nach dem
+   Longrun der Woche, und der folgt deinem Trainingsstand (Longruns der letzten Wochen, Entlastung, selbst gesetzte km): kürzerer Longrun →
+   kürzere Abschnitte. Gezählt ab der letzten Woche vor dem Tapering: 1 = Generalprobe, 3 = Sandwich, 5 = Wechsel-km; 2 und 4 locker.
+   Video-Werte beim Marathon: 20 km mit 8 × 1 km, 24 km mit 2 × 5 km, 26 km mit 2 × 8 km. Beim HM kürzer, weil das Tempo härter ist. */
+const KEY_LONG = { hm: { alt: 6, sand: [0.15, 4], probe: [0.25, 5] }, marathon: { alt: 8, sand: [5 / 24, 6], probe: [8 / 26, 10] } };
+function keyLong(x) {
+  const r = x.target, k = r && !r.fmt && !r.trail && !x.with && KEY_LONG[r.dist], L = kmRound(longSet[x.week] || x.long);
+  if (!k || !L || !['spec', 'build'].includes(x.phase)) return null;
+  const n = weeksBetween(x.week, weekStart(r.date)) + 1 - SEASON.dist[r.dist].phases.taper, rp = r.dist === 'hm' ? T('HM-Tempo', 'half marathon pace') : T('Marathontempo', 'marathon pace');
+  if (x.phase === 'spec' && n % 2 === 0) return T('komplett locker in Zone 2 – jeder zweite Longrun bleibt locker', 'completely easy in zone 2 – every other long run stays easy');
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), w = L >= 16 ? 4 : 3;
+  if (n === 1) { let b = clamp(Math.round(L * k.probe[0]), 3, k.probe[1]); while (b > 3 && L - 2 * b - 2 < w) b--; if (L - 2 * b - 2 < 2) return null;
+    return T(`Generalprobe: ${w} km einlaufen, dann 2 × ${b} km im ${rp} mit 2 km locker dazwischen, Rest locker – Schuhe, Frühstück und Verpflegung wie im Rennen`, `Dress rehearsal: ${w} km warm-up, then 2 × ${b} km at ${rp} with 2 km easy in between, rest easy – shoes, breakfast and fuelling as on race day`); }
+  if (n === 3) { const b = clamp(Math.round(L * k.sand[0]), 2, k.sand[1]); if (L - 2 * b < 4) return null;
+    return T(`Sandwich: die ersten ${b} km im ${rp}, dann locker, die letzten ${b} km wieder im ${rp} – erst frische, dann müde Beine`, `Sandwich: the first ${b} km at ${rp}, then easy, the last ${b} km at ${rp} again – fresh legs first, then tired legs`); }
+  if (n === 5) { const m = Math.min(k.alt, Math.floor((L - w) / 2)); if (m < 3) return null;
+    return T(`Wechsel-km: ${w} km einlaufen, dann ${m} × 1 km im ${rp}, dazwischen je 1 km locker, Rest locker`, `Alternating km: ${w} km warm-up, then ${m} × 1 km at ${rp}, 1 km easy between each, rest easy`); }
+  return null;
+}
 function weekLongNote(x) {
   if (x.a) return T('kein Longrun – Rennwoche', 'no long run – race week');
   if (x.bLong) return T(`${x.bRace.name} ersetzt den Longrun`, `${x.bRace.name} replaces the long run`);
   if (x.noLong) return T('kein Longrun', 'no long run');
   if (x.mPost) return hrize(T(`kürzer und locker – Erholung nach ${x.mPost.name}`, `shorter and easy – recovery after ${x.mPost.name}`)) + easyPace();
+  const key = !x.mPre && keyLong(x);
+  if (key) return hrize(withPace(key, x.target)) + easyPace();
   const t = SEASON.long[x.phase];
   if (x.mPre) return T(`etwas kürzer – nächste Woche ${x.mPre.name}. `, `a little shorter – ${x.mPre.name} next week. `) + hrize(withPace(typeof t === 'string' ? t : t[planKey(x.target)] || t[x.target.dist], x.target)) + easyPace(); return hrize(withPace(typeof t === 'string' ? t : t[planKey(x.target)] || t[x.target.dist], x.target)) + easyPace();
 }
@@ -1965,7 +2000,7 @@ const dayIdx = d => WEEK_ORDER.indexOf(d);
 function bRole(x) {
   const b = x.bRace, a = x.target;
   if (x.bSpike || x.phase === 'recover' || x.phase === 'taper') return T(' · locker, nicht auf Zeit', ' · easy, not for time');
-  if (b.prio === 'M') return x.bLong ? T(' · Zwischenziel – ersetzt Qualität und Longrun, voll laufen', ' · intermediate goal – replaces quality session and long run, race it') : T(' · Zwischenziel – ersetzt die Qualität, voll laufen', ' · intermediate goal – replaces the quality session, race it');
+  if (planPrio(b) === 'M') return x.bLong ? T(' · Zwischenziel – ersetzt Qualität und Longrun, voll laufen', ' · intermediate goal – replaces quality session and long run, race it') : T(' · Zwischenziel – ersetzt die Qualität, voll laufen', ' · intermediate goal – replaces the quality session, race it');
   const bk = raceKm(b), ak = a ? raceKm(a) : null, an = a ? a.name : '';
   if (b.fmt === 'pace') return T(' · ersetzt die Qualität – zählt wie eine Intervalleinheit', ' · replaces the quality session – counts like an interval session');
   const CAT = ['5k', '10k', 'hm', 'marathon'], cb = CAT.indexOf(distForKm(bk)), short = ak && cb <= 1 && cb < CAT.indexOf(distForKm(ak)); // 5/10 km vor einem längeren A-Rennen
@@ -1979,7 +2014,7 @@ function weekSchedule(x) {
   const add = (d, kind, title, detail, extra = {}) => out.push(Object.assign({ d, kind, title, detail, plan: kind === 'strength' ? dayPlan(d, addDays(x.week, dayIdx(d))) : null }, extra));
   const before = (d, gap = 1) => dayIdx(d) <= rd - gap;
   if (x.a) add(new Date(x.a.date + 'T12:00:00').getDay(), 'race', T(`Rennen: ${x.a.name}`, `Race: ${x.a.name}`), raceLabel(x.a) + goalLine(x.a), { warm: x.a.dist });
-  if (x.bRace) add(new Date(x.bRace.date + 'T12:00:00').getDay(), 'brace', T(`${prioText(x.bRace.prio)}-Rennen: ${x.bRace.name}`, `${prioText(x.bRace.prio)} race: ${x.bRace.name}`), raceLabel(x.bRace) + goalLine(x.bRace) + bRole(x), { warm: x.bRace.dist });
+  if (x.bRace) add(new Date(x.bRace.date + 'T12:00:00').getDay(), 'brace', T(`${prioText(planPrio(x.bRace))}-Rennen: ${x.bRace.name}`, `${prioText(planPrio(x.bRace))} race: ${x.bRace.name}`), raceLabel(x.bRace) + goalLine(x.bRace) + bRole(x), { warm: x.bRace.dist });
   const hg = w.quality !== null && x.phase !== 'recover' ? hardGymBefore(w.quality, x.week) : null;
   if (hg && (!x.a || before(w.quality, 2)) && !x.bRace) add(w.quality, 'quality', T('Locker laufen', 'Easy run'), hrize(T(`locker, Zone 2 – gestern ${hg} (hart), daher heute keine Qualität`, `easy, Zone 2 – ${hg} yesterday (hard), so no quality today`)) + easyPace(), { easy: true, afterHard: hg });
   else if (w.quality !== null && (!x.a || before(w.quality, 2)) && !x.bRace) add(w.quality, 'quality', x.phase === 'recover' || x.mPost ? T('Locker laufen', 'Easy run') : x.test ? T('Testlauf 5 km', 'Time trial 5 km') : T('Qualität', 'Quality'), x.mPost ? hrize(T(`locker, Zone 2 – Erholung nach ${x.mPost.name}`, `easy, Zone 2 – recovery after ${x.mPost.name}`)) + easyPace() : x.test ? T('nach 15 Min. Einlaufen 5 km so schnell, wie du gleichmäßig durchhalten kannst – danach unter Bestzeiten eintragen, dann passen die Tempos', 'after a 15 min warm-up run 5 km as fast as you can hold evenly – then enter it under Best times so the paces update') : weekKey(x) + (x.mPre ? T(` · etwas kürzer, nächste Woche ${x.mPre.name}`, ` · a little shorter, ${x.mPre.name} next week`) : ''), { easy: x.phase === 'recover' || !!x.mPost, test: !!x.test && x.phase !== 'recover' && !x.mPost });
@@ -2212,7 +2247,7 @@ function renderPlanWeek(S) {
 function renderPlanSeason(S) {
   const SHOW = 8, row = (x, i) => {
     const [pl] = SEASON.phase[phaseKey(x)], lv = kmRound(x.long), kv = kmRound(x.km);
-    const marks = (x.a ? [`🏁 ${esc(x.a.name)} · A`] : []).concat(x.b.map(b => `${esc(b.name)} · ${prioText(b.prio)}`), x.test ? [`⏱ ${T('Testlauf', 'Time trial')}`] : [], mixFor(x) ? [`⇄ ${esc(x.with.name)}`] : []).join(' · ');
+    const marks = (x.a ? [`🏁 ${esc(x.a.name)} · ${prioBadge(x.a)}`] : []).concat(x.b.map(b => `${esc(b.name)} · ${prioText(planPrio(b))}`), x.test ? [`⏱ ${T('Testlauf', 'Time trial')}`] : [], mixFor(x) ? [`⇄ ${esc(x.with.name)}`] : []).join(' · ');
     const nums = [x.a ? T('Rennen', 'Race') : x.bLong ? T(`Rennen ${raceLabel(x.bRace)} statt Longrun`, `race ${raceLabel(x.bRace)} instead of long run`) : x.noLong ? T('kein Longrun', 'no long run') : lv === null || lv === undefined ? '' : T(`Longrun ${lv} km`, `long run ${lv} km`), kv === null || kv === undefined ? '' : T(`Woche ${kv} km`, `week ${kv} km`)].filter(Boolean).join(' · ');
     return `<div class="row planweek${i === 0 ? ' now' : ''}${x.a ? ' race' : ''}"><span class="dur">${T('KW', 'Wk')} ${isoWeek(x.week)}<small>${dateShort(x.week)}</small></span><span class="txt"><b><span class="phasedot ph-${phaseKey(x)}"></span>${esc(pl)}${marks ? ` · ${marks}` : ''}</b>${nums ? `<small>${nums}</small>` : ''}</span></div>`;
   };
@@ -2229,29 +2264,34 @@ const pastText = r => { const x = raceResult(r); return r.dns ? T(' · nicht gel
 const raceKmLabel = sel => sel === 'wfl' ? T('Ziel in km', 'Goal in km') : sel === 'pace' ? T(`Ziel-Level (1–${PACE_RACE.levels})`, `Goal level (1–${PACE_RACE.levels})`) : T('Distanz in km', 'Distance in km');
 const fmtVal = (fmt, s) => { const v = kmNum(s); return v === null || Number.isNaN(v) ? null : v; };
 // Erholung und Tapering: Liegt ein Rennen in der Erholung nach einem A-Rennen oder dieses im Tapering davor, ist es zu dicht dran
-function raceClash(c) {
+// form: im Formular zuerst sagen, dass das Jahreshighlight gewinnt; sonst (Rennplan) mit der Planungs-Priorität rechnen
+function raceClash(c, form = true) {
   if (!isDay(c.date) || !SEASON.dist[c.dist]) return null;
-  const cw = weekStart(c.date);
+  const cw = weekStart(c.date), cp = form ? c.prio : planPrio(c);
   for (const o of races) {
-    if (o.id === c.id || o.prio !== 'A' || !SEASON.dist[o.dist]) continue;
+    if (o.id === c.id || o.prio !== 'A' || !SEASON.dist[o.dist] || (!form && planPrio(o) !== 'A')) continue;
+    if (form && c.prio === 'A' && (isTop(c) !== isTop(o)) && (isTop(o) ? overlapsBlock(c, o) : overlapsBlock(o, c))) return { o, kind: 'top' }; // das Highlight gewinnt
     const ow = weekStart(o.date), gap = weeksBetween(ow, cw), rec = SEASON.dist[o.dist].recover.length, tap = SEASON.dist[c.dist].phases.taper;
     const g2 = -gap, tapO = SEASON.dist[o.dist].phases.taper, recC = SEASON.dist[c.dist].recover.length;
     if (gap === 0 && c.date < o.date) return { o, kind: 'before', n: tapO }; // gleiche Woche, aber davor: Rennwoche = letzte Tapering-Woche
     if (gap >= 0 && gap <= rec) return { o, kind: 'recover', n: rec };
-    if (c.prio === 'A' && gap > 0 && gap < tap) return { o, kind: 'taper', n: tap }; // das andere liegt im Tapering dieses Rennens
+    if (cp === 'A' && gap > 0 && gap < tap) return { o, kind: 'taper', n: tap }; // das andere liegt im Tapering dieses Rennens
     if (g2 > 0 && g2 < tapO) return { o, kind: 'before', n: tapO }; // dieses Rennen liegt im Tapering des anderen
-    if (c.prio === 'A' && g2 > 0 && g2 <= recC) return { o, kind: 'after', n: recC }; // das andere liegt in der Erholung nach diesem
+    if (cp === 'A' && g2 > 0 && g2 <= recC) return { o, kind: 'after', n: recC }; // das andere liegt in der Erholung nach diesem
   }
   return null;
 }
 function raceClashText(c, k) {
+  if (k.kind === 'top') return isTop(c) ? T(`${k.o.name} (${dateGerman(k.o.date)}) liegt im Block des Jahreshighlights – die App plant es dort wie ein B-Rennen mit.`, `${k.o.name} (${dateGerman(k.o.date)}) lies in the season highlight’s block – the app plans it there like a B race.`)
+    : T(`Liegt im Block des Jahreshighlights ${k.o.name} (${dateGerman(k.o.date)}) – die App plant es dort wie ein B-Rennen mit.`, `Lies in the block of the season highlight ${k.o.name} (${dateGerman(k.o.date)}) – the app plans it there like a B race.`);
   const wk = n => n === 1 ? T('1 Woche', '1 week') : T(`${n} Wochen`, `${n} weeks`), on = `${k.o.name} (${dateGerman(k.o.date)})`;
   const why = k.kind === 'recover' ? T(`Es fällt in die Erholung nach ${on}, die dauert etwa ${wk(k.n)}.`, `It falls into the recovery after ${on}, which takes about ${wk(k.n)}.`)
     : k.kind === 'after' ? T(`${on} fällt in die Erholung danach, die dauert etwa ${wk(k.n)}.`, `${on} falls into the recovery afterwards, which takes about ${wk(k.n)}.`)
     : k.kind === 'before' ? T(`Es fällt ins Tapering vor ${on} (${wk(k.n)}).`, `It falls into the taper before ${on} (${wk(k.n)}).`)
     : T(`${on} fällt ins Tapering davor (${wk(k.n)}).`, `${on} falls into the taper before it (${wk(k.n)}).`);
-  return c.prio === 'A' ? T(`Zu dicht für zwei A-Rennen: ${why} Eines davon besser als B-Rennen (Zwischenziel) eintragen – das bereitet der Plan im Block des anderen mit vor.`, `Too close for two A races: ${why} Better enter one of them as a B race (intermediate goal) – the plan then prepares it within the other one's block.`)
-    : T(`${why} Als ${prioText(c.prio)}-Rennen nur locker mitlaufen, nicht auf Zeit.`, `${why} As a ${prioText(c.prio)} race just run along easily, not for time.`);
+  const cp = races.includes(c) ? planPrio(c) : c.prio; // gespeichertes Rennen (Rennplan): Planungs-Priorität
+  return cp === 'A' ? T(`Zu dicht für zwei A-Rennen: ${why} Eines davon besser als B-Rennen (Zwischenziel) eintragen – das bereitet der Plan im Block des anderen mit vor.`, `Too close for two A races: ${why} Better enter one of them as a B race (intermediate goal) – the plan then prepares it within the other one's block.`)
+    : T(`${why} Als ${prioText(cp)}-Rennen nur locker mitlaufen, nicht auf Zeit.`, `${why} As a ${prioText(cp)} race just run along easily, not for time.`);
 }
 // Formular an die Auswahl anpassen: Feld für km bzw. Level, Zielzeit nur bei fester Distanz, Rechnung bei Wings for Life und Pace Race
 function syncRaceForm(focus) {
@@ -2260,7 +2300,10 @@ function syncRaceForm(focus) {
   km.inputMode = sel === 'pace' ? 'numeric' : 'decimal'; km.placeholder = sel === 'pace' ? T('z. B. 12', 'e.g. 12') : T('z. B. 20', 'e.g. 20');
   $('racegoalfield').classList.toggle('hide', !!fmt);
   const info = $('racefmtinfo'); info.classList.toggle('hide', !fmt); info.innerHTML = fmt ? raceFmtInfo(fmt, fmtVal(fmt, km.value)) : '';
-  const kv = fmtVal(fmt, km.value), c = { id: raceEdit, date: $('racedate').value, prio: $('raceprio').value, dist: sel === 'custom' || fmt ? (kv >= 1 ? distForKm(kv) : null) : sel };
+  const pv = $('raceprio').value, kv = fmtVal(fmt, km.value), c = Object.assign({ id: raceEdit, date: $('racedate').value, prio: pv === 'AA' ? 'A' : pv, dist: sel === 'custom' || fmt ? (kv >= 1 ? distForKm(kv) : null) : sel }, pv === 'AA' ? { top: true } : {});
+  // nur ein Jahreshighlight: sagen, welches dann zu A wird
+  const old = pv === 'AA' && isDay(c.date) ? races.find(r => r.id !== raceEdit && isTop(r) && r.date.slice(0, 4) === c.date.slice(0, 4)) : null, ti0 = $('racetopinfo');
+  ti0.classList.toggle('hide', pv !== 'AA'); ti0.textContent = pv !== 'AA' ? '' : old ? T(`Es gibt nur ein Jahreshighlight: ${old.name} wird dann zu A.`, `There is only one season highlight: ${old.name} then becomes A.`) : T('Dein wichtigstes Rennen des Jahres – nur eines je Jahr. Andere A-Rennen in seinem Block plant die App wie B-Rennen mit.', 'Your most important race of the year – only one per year. Other A races in its block are planned like B races.');
   const k = raceClash(c), w = $('racewarn'); w.classList.toggle('hide', !k); w.textContent = k ? raceClashText(c, k) : '';
   // Trail: Höhenmeter-Feld und gleich die realistische Zeit
   const trail = !fmt && $('racesurf').value === 'trail', dark = !fmt && $('racedark').value === 'dark', hv = $('racehm').value.trim(), ti = $('racetrailinfo');
@@ -2273,7 +2316,7 @@ function renderRaces() {
   const today = localDay(), e = races.find(r => r.id === raceEdit) || null;
   const opt = (v, l, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`;
   const cur = e ? e.fmt || (e.km ? 'custom' : e.dist) : 'hm', fmt = cur === 'wfl' || cur === 'pace' ? cur : null;
-  const list = races.length ? races.map(r => `<button type="button" class="row${r.date < today ? ' past' : ''}" data-raceedit="${esc(r.id)}"><span class="dur">${dateGerman(r.date)}</span><span class="txt"><b>${esc(r.name)} <span class="prio prio-${r.prio}">${prioText(r.prio)}</span></b><small>${esc(raceLabel(r))}${r.km ? T(` (geplant wie ${esc(SEASON.dist[r.dist].label)})`, ` (planned like ${esc(SEASON.dist[r.dist].label)})`) : ''}${esc(goalLine(r))}${r.date < today ? esc(pastText(r)) : r.prio === 'A' || (r.prio === 'M' && !inABlock(r)) ? '<br>' + esc(peakText(r)) : ''}</small></span><span class="chev"></span></button>`).join('')
+  const list = races.length ? races.map(r => `<button type="button" class="row${r.date < today ? ' past' : ''}" data-raceedit="${esc(r.id)}"><span class="dur">${dateGerman(r.date)}</span><span class="txt"><b>${esc(r.name)} <span class="prio prio-${prioCls(r)}">${prioBadge(r)}</span></b><small>${esc(raceLabel(r))}${r.km ? T(` (geplant wie ${esc(SEASON.dist[r.dist].label)})`, ` (planned like ${esc(SEASON.dist[r.dist].label)})`) : ''}${esc(goalLine(r))}${r.date < today ? esc(pastText(r)) : planPrio(r) === 'A' || (planPrio(r) === 'M' && !inABlock(r)) ? '<br>' + esc(peakText(r)) : planPrio(r) !== r.prio ? '<br>' + esc(T('Im Block des Jahreshighlights – wird wie ein B-Rennen mit vorbereitet.', 'In the season highlight’s block – prepared like a B race.')) : ''}</small></span><span class="chev"></span></button>`).join('')
     : `<div class="row"><span class="txt"><small>${T('Noch keine Rennen eingetragen.', 'No races entered yet.')}</small></span></div>`;
   const form = `<div class="header">${e ? T('Rennen bearbeiten', 'Edit race') : T('Rennen eintragen', 'Add race')}</div><div class="group"><div class="raceform">
       <div class="field wide"><label for="racename">${T('Name', 'Name')}</label><input id="racename" type="text" maxlength="60" autocomplete="off" placeholder="${T('z. B. Berliner Halbmarathon', 'e.g. Berlin Half Marathon')}" value="${e ? esc(e.name) : ''}"></div>
@@ -2284,7 +2327,8 @@ function renderRaces() {
       <div class="field${e && e.trail && !fmt ? '' : ' hide'}" id="racehmfield"><label for="racehm">${T('Höhenmeter bergauf', 'Climbing (m)')}</label><input id="racehm" type="text" inputmode="numeric" autocomplete="off" placeholder="${T('z. B. 150', 'e.g. 150')}" value="${e && e.hm !== undefined ? e.hm : ''}"></div>
       <div class="field${fmt ? ' hide' : ''}" id="racedarkfield"><label for="racedark">${T('Licht', 'Light')}</label><select id="racedark">${opt('', T('hell', 'daylight'), e && e.dark ? 'dark' : '')}${opt('dark', T('im Dunkeln', 'in the dark'), e && e.dark ? 'dark' : '')}</select></div>
       <p class="tiny hide" id="racetrailinfo"></p>
-      <div class="field wide"><label for="raceprio">${T('Priorität', 'Priority')}</label><select id="raceprio">${opt('A', T('A – Hauptziel', 'A – main goal'), e ? e.prio : 'A')}${opt('M', T('B – Zwischenziel', 'B – intermediate goal'), e ? e.prio : 'A')}${opt('B', T('C – Trainingslauf', 'C – training race'), e ? e.prio : 'A')}</select></div>
+      <div class="field wide"><label for="raceprio">${T('Priorität', 'Priority')}</label><select id="raceprio">${opt('AA', T('AA – Jahreshighlight', 'AA – season highlight'), e ? (isTop(e) ? 'AA' : e.prio) : 'A')}${opt('A', T('A – Hauptziel', 'A – main goal'), e ? (isTop(e) ? 'AA' : e.prio) : 'A')}${opt('M', T('B – Zwischenziel', 'B – intermediate goal'), e ? e.prio : 'A')}${opt('B', T('C – Trainingslauf', 'C – training race'), e ? e.prio : 'A')}</select></div>
+      <p class="tiny hide" id="racetopinfo"></p>
       <p class="tiny racefmtinfo${fmt ? '' : ' hide'}" id="racefmtinfo">${fmt ? raceFmtInfo(fmt, fmtVal(fmt, e && e.km ? kmText(e.km) : '')) : ''}</p>
       <p class="alert due racewarn hide" id="racewarn"></p>
       <div class="field wide${fmt ? ' hide' : ''}" id="racegoalfield"><label>${T('Zielzeit (optional)', 'Goal time (optional)')}</label>${timeFields('racegoal', e && !e.fmt && e.goal, T('Zielzeit', 'Goal time'))}</div>
@@ -2296,7 +2340,7 @@ function renderRaces() {
   return e ? form + own : own + form; // beim Bearbeiten das Formular oben
 }
 function saveRaceFromForm() {
-  const name = $('racename').value.trim(), date = $('racedate').value, sel = $('racedist').value, prio = $('raceprio').value, goal = readTime('racegoal');
+  const name = $('racename').value.trim(), date = $('racedate').value, sel = $('racedist').value, pv = $('raceprio').value, prio = pv === 'AA' ? 'A' : pv, goal = readTime('racegoal');
   for (const id of ['racename', 'racedate', 'racekm', 'racehm']) $(id).removeAttribute('aria-invalid'); markTime('racegoal', false);
   const fmt = sel === 'wfl' || sel === 'pace' ? sel : null, km = sel === 'custom' || fmt ? kmNum($('racekm').value) : null;
   if (sel === 'pace' && !(Number.isInteger(km) && km >= 1 && km <= PACE_RACE.levels)) { $('racekm').setAttribute('aria-invalid', 'true'); toast(T(`Bitte das Ziel-Level eingeben (1–${PACE_RACE.levels}).`, `Please enter the goal level (1–${PACE_RACE.levels}).`)); return; }
@@ -2311,8 +2355,11 @@ function saveRaceFromForm() {
   if (fmt) r.fmt = fmt;
   if (trail) { r.trail = true; if (hv) r.hm = Number(hv); }
   if (!fmt && $('racedark').value === 'dark') r.dark = true;
+  // Jahreshighlight: ein anderes im selben Jahr wird zu A
+  const was = pv === 'AA' ? races.find(x => x.id !== r.id && isTop(x) && x.date.slice(0, 4) === date.slice(0, 4)) : null;
+  if (pv === 'AA') { r.top = true; if (was) delete was.top; }
   races = races.filter(x => x.id !== r.id).concat(r); persistRaces();
-  toast(raceEdit ? T('✓ Rennen gespeichert.', '✓ Race saved.') : T(`✓ ${name} eingetragen.`, `✓ ${name} added.`)); raceEdit = null; renderRun();
+  toast(was ? T(`✓ ${name} ist dein Jahreshighlight – ${was.name} ist jetzt A.`, `✓ ${name} is your season highlight – ${was.name} is now A.`) : raceEdit ? T('✓ Rennen gespeichert.', '✓ Race saved.') : T(`✓ ${name} eingetragen.`, `✓ ${name} added.`)); raceEdit = null; renderRun();
 }
 function renderPlanGuide() {
   const dists = Object.entries(SEASON.dist);
@@ -2694,7 +2741,7 @@ const RP = {
   hm: { cut: [5, 15, 18], start: [5, 15], hr: { start: 0.82, mid: 0.87, hold: 0.9 } },
   marathon: { cut: [5, 30, 37], start: [10, 20], hr: { start: 0.75, mid: 0.8, hold: 0.85 } }
 };
-const ownBlock = r => r.prio === 'A' || (r.prio === 'M' && !inABlock(r));
+const ownBlock = r => planPrio(r) === 'A' || (planPrio(r) === 'M' && !inABlock(r));
 const racePlanFrom = r => ownBlock(r) ? addDays(weekStart(r.date), -7 * (SEASON.dist[r.dist].phases.taper - 1)) : r.prio === 'M' ? addDays(weekStart(r.date), -7) : addDays(r.date, -7);
 // Puls bei Anteil f der Herzfrequenzreserve: Zone 1–5 beginnen bei 50/60/70/80/90 % – dazwischen linear (auch bei eigenen Zonen)
 function hrAt(f) {
@@ -2708,7 +2755,7 @@ function racePlan(r, today = localDay()) {
   // locker statt voll?
   let easy = null;
   if (!ownBlock(r)) {
-    const k = r.prio === 'A' ? null : raceClash(r);
+    const k = planPrio(r) === 'A' ? null : raceClash(r, false);
     if (k) easy = raceClashText(r, k);
     else {
       const x = seasonPlan(today).weeks.find(w => w.b.includes(r));
@@ -2759,7 +2806,7 @@ function racePlanHtml(p) {
   }
   if (p.trail) Object.assign(note, { mid: T('gleichmäßige Anstrengung – bergauf kleine Schritte', 'steady effort – short steps uphill'), hold: T('Anstrengung halten – ab hier wird’s zäh', 'hold the effort – this is where it gets tough') });
   const segs = p.segs ? `<ol class="rpsegs">${p.segs.map(s => `<li><span class="rpkm">km ${kmR(s.from)}–${kmR(s.to)}</span><span class="rpval"><span><b>${s.pace ? s.pace[0] === null ? T(`schneller als ${hms(s.pace[1])}`, `faster than ${hms(s.pace[1])}`) : `${hms(s.pace[0])}–${hms(s.pace[1])}` : T('nach Gefühl', 'by feel')}${s.pace ? ' /km' : ''}</b>${s.hr ? ` · <b>${T('Puls', 'HR')} ≤ ${s.hr}</b>` : ''}</span><small>${esc(note[s.kind])}</small></span></li>`).join('')}</ol>` : '';
-  return `<div class="rprace"><p class="rptitle"><b>${esc(r.name)}</b> <span class="prio prio-${r.prio}">${prioText(r.prio)}</span><small>${esc(raceWhen(r))} · ${esc(raceLabel(r))}</small></p><p class="rphead">${head}</p>${segs}</div>`;
+  return `<div class="rprace"><p class="rptitle"><b>${esc(r.name)}</b> <span class="prio prio-${prioCls(r)}">${prioBadge(r)}</span><small>${esc(raceWhen(r))} · ${esc(raceLabel(r))}</small></p><p class="rphead">${head}</p>${segs}</div>`;
 }
 function racePlanCard(today = localDay()) {
   if (!mod('laufen')) return '';
@@ -2774,7 +2821,7 @@ function readyCard() {
   if (!mod('laufen')) return '';
   const today = localDay(), got = badgesNow(today), ico = startIcon('laufen');
   // A- und B-Rennen (Haupt- und Zwischenziel); C-Rennen = Trainingsläufe laufen ohne Bereitschafts-Prüfung mit
-  const list = races.filter(r => (r.prio === 'A' || r.prio === 'M') && r.date >= today && !r.dns).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const list = races.filter(r => (planPrio(r) === 'A' || planPrio(r) === 'M') && r.date >= today && !r.dns).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const when = raceWhen;
   // eine Zeile je Rennen; woran es hängt, steht nach dem Antippen
   const rows = list.map(r => { const x = raceReady(r); return `<details class="srdyrow"><summary class="srowt">${ico}<span class="txt"><b>${esc(r.name)}</b><small>${esc(when(r))}</small></span><span class="spill ${x.ready ? 'yes' : 'no'}">${x.ready ? T('✓ bereit', '✓ ready') : T('noch nicht', 'not yet')}</span></summary><p class="sline srdywhy">${esc(readyWhy(r, x))}</p></details>`; }).join('');
@@ -3035,6 +3082,12 @@ function watchSteps(it) {
   if (!p) {
     const zn = RUN_ZONE[kind] || 2, hr = zoneRange(zn) || `Zone ${zn}`, hrGoal = T(`, Ziel Herzfrequenz ${hr}`, `, target heart rate ${hr}`), km = kind === 'long' && it.km;
     if (kind !== 'long' || !/zügig|brisk|tempo\b|at [^,]*pace\b|level pace/i.test(d)) return [work(km) + hrGoal];
+    // Schlüssel-Longruns (ab 1.14): Wechsel-km und Generalprobe als Wiederholung, Sandwich als drei Abschnitte
+    const alt = d.match(/^(?:Wechsel-km|Alternating km): (\d+) km .*?(\d+) × 1 km/), probe = d.match(/^(?:Generalprobe|Dress rehearsal): (\d+) km .*?2 × (\d+) km/), sand = d.match(/^Sandwich: (?:die ersten|the first) (\d+) km/);
+    const wu = n => T(`Aufwärmen: Strecke ${n} km`, `Warm-up: distance ${n} km`) + hrGoal, rep = (n, b, r) => T(`${n} × wiederholen: Training Strecke ${b} km`, `Repeat ${n} ×: work distance ${b} km`) + paceGoal + T(` · Erholung Strecke ${r} km`, ` · recovery distance ${r} km`);
+    if (alt) return [wu(alt[1]), rep(alt[2], 1, 1), cool];
+    if (probe) return [wu(probe[1]), rep(2, probe[2], 2), cool];
+    if (sand) { const b = Number(sand[1]); return [work(b) + paceGoal, work(km > 2 * b ? km - 2 * b : 0) + hrGoal, work(b) + paceGoal]; }
     // Longrun mit schnellem Ende: „die letzten 5–8 km im …“ als eigener Schritt (untere Grenze), sonst ohne Puls-Ziel – die Uhr würde im schnellen Teil warnen
     const last = Number((d.match(/(?:letzten|last) (\d+)(?:–\d+)? km/) || [])[1]);
     // „die letzten 10 Min. zügig“: Strecke davor aus dem Marathontempo geschätzt (auf 0,5 km), ohne Tempo oder km offen
@@ -3843,7 +3896,7 @@ function planIcs(S = seasonPlan()) {
     }
   }
   for (const r of races.filter(r => r.date >= today)) add(`kb-race-${r.id}`, r.date, addDays(r.date, 1), `🏁 ${r.name} (${raceLabel(r)})`,
-    [T(`${prioText(r.prio)}-Rennen`, `${prioText(r.prio)} race`), r.fmt ? goalInfo(r) : r.goal ? T(`Zielzeit ${hms(r.goal)} = ${paceText(r.goal, raceKm(r))}`, `Goal time ${hms(r.goal)} = ${paceText(r.goal, raceKm(r))}`) : '', T('Warm-up: Tagwerk → Start → ▶ Warm-up', 'Warm-up: Tagwerk → Start → ▶ Warm-up')].filter(Boolean).join('\n'));
+    [isTop(r) ? T('Jahreshighlight (AA)', 'Season highlight (AA)') : T(`${prioText(r.prio)}-Rennen`, `${prioText(r.prio)} race`), r.fmt ? goalInfo(r) : r.goal ? T(`Zielzeit ${hms(r.goal)} = ${paceText(r.goal, raceKm(r))}`, `Goal time ${hms(r.goal)} = ${paceText(r.goal, raceKm(r))}`) : '', T('Warm-up: Tagwerk → Start → ▶ Warm-up', 'Warm-up: Tagwerk → Start → ▶ Warm-up')].filter(Boolean).join('\n'));
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tagwerk//Laufplan//DE', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:' + T('Laufplan', 'Running plan'), ...ev, 'END:VCALENDAR'].map(icsFold).join('\r\n') + '\r\n';
 }
 function exportPlanIcs() {

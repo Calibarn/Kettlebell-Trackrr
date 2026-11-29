@@ -177,7 +177,8 @@ test('Zielzeit bestimmt Ziel-Longrun und Wochenspitze, Tempo steht bei den Tempo
     return [weekKey(x), weekLongNote(x)];
   });
   expect(notes[0]).toMatch(/im HM-Tempo.*\(5:38 \/km\)$/);
-  expect(notes[1]).toContain('HM-Tempo, Verpflegung wie im Rennen (5:38 /km)');
+  // erste Woche der spezifischen Phase (3 Wochen vor dem Tapering): Sandwich-Longrun (ab 1.14), Tempo dahinter
+  expect(notes[1]).toMatch(/^Sandwich: die ersten \d km im HM-Tempo, dann locker, die letzten \d km wieder im HM-Tempo – erst frische, dann müde Beine \(5:38 \/km\)/);
 
   const date = await page.evaluate(() => addDays(localDay(), 7 * 20));
   await setRaces(page, [{ id: 'h', name: 'Mein HM', date, dist: 'hm', prio: 'A', goal: null }]);
@@ -528,7 +529,7 @@ test('A/B/C im Formular: Auswahl A – Hauptziel, B – Zwischenziel, C – Trai
   await openPlan(page, 'rennen');
   await expect(page.locator('#racelist .prio')).toHaveText(['C', 'B']);
   await page.locator('[data-raceedit="z"]').click();
-  await expect(page.locator('#raceprio option')).toHaveText(['A – Hauptziel', 'B – Zwischenziel', 'C – Trainingslauf']);
+  await expect(page.locator('#raceprio option')).toHaveText(['AA – Jahreshighlight', 'A – Hauptziel', 'B – Zwischenziel', 'C – Trainingslauf']);
   await expect(page.locator('#raceprio')).toHaveValue('M');
   expect(await page.evaluate(() => { showArea('start'); return [...document.querySelectorAll('#readycard .srowt b')].map(b => b.textContent); })).toEqual(['Zwischen']);
 });
