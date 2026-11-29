@@ -623,7 +623,8 @@ $('toast').addEventListener('click', e => { if (e.target.id !== 'toastundo' || !
 
 function renderTabs() {
   const t = $('tabs');
-  const list = PLAN_ORDER.filter(planOwned), cols = Math.ceil(list.length / 2);
+  // bis 10 Pläne zwei Reihen, mehr (z. B. mit dem Highlight-Plan) drei – sonst werden die Namen abgeschnitten
+  const list = PLAN_ORDER.filter(planOwned), cols = Math.ceil(list.length / (list.length > 10 ? 3 : 2));
   t.style.setProperty('--cols', cols);
   t.innerHTML = list.map((k, i) => `<button role="tab" type="button" data-plan="${k}" aria-selected="${k === plan}" class="${(i + 1) % cols === 0 || i === list.length - 1 ? 'rowend' : ''}${i >= cols ? ' row2' : ''}">${esc(PLANS[k].tab)}</button>`).join('');
   fitTabs();
