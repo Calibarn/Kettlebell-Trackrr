@@ -5,7 +5,7 @@ Mein persönlicher Trainings-Begleiter als Web-App für iPhone und Android – K
 ## Bereiche
 
 - **Kraft** (mit Timer und Verlauf)
-  - ★ Highlight-Plan (nur wenn ein Jahreshighlight ansteht, heißt wie das Rennen): einbeinige Kraft, Rudern, Waden; ab 15 km Soleus und Rumpf, kürzer Swing-Finisher; Trail mit seitlichen Ausfallschritten und Einbeinstand, im Dunkeln Einbeinstand
+  - ★ Highlight-Plan (nur wenn ein Jahreshighlight ansteht, heißt wie das Rennen): alle wichtigen Laufmuskeln – einbeinige Kraft, Rudern, Wade, Soleus, Hip Drop (Gesäß seitlich), Schienbein, Rumpf und Hüftbeuger; kürzer dazu Swing-Finisher; Trail mit seitlichen Ausfallschritten und Einbeinstand, im Dunkeln Einbeinstand; Aufwärmen als Mobility (6 Min.), Cooldown Dehnen plus Mobility (8 Min.)
   - Ganzkörper (Zirkel), Tabata (komplett automatisch, mit Kettlebell, Band oder Körpergewicht), Läufer (Sätze mit Progression), Oberkörper (z. B. nach dem Longrun), Core (EMOM im Knien), Finisher (EMOM im Grätschsitz) und Stand-Core (EMOM im Stehen), alle drei fest mit Kettlebell, Miniband (Beine fürs Laufen, nur mit Miniband im Profil), Büro (Haltung & Rücken)
   - Geräte je Plan (z. B. Ganzkörper: Kettlebell + Körpergewicht, Tabata: Kettlebell, Läufer: Band), darunter „Du brauchst“ (Gewichte, Bänder, Matte …); Urlaub von–bis im Profil: nur Körpergewicht. Kettlebell, Bänder und Körpergewicht wählen – je Übung wird automatisch die wirksamste Variante aus der Auswahl genommen (Rangfolge mit Begründung in `data.js`, `BEST`). Ohne Auswahl gilt Körpergewicht. Die Auswahl wird gemerkt.
   - Gewicht je Übung (vorbelegt 12 kg) und Bandstärke unter „Übungen, Geräte & Gewichte“

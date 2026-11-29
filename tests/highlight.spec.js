@@ -104,11 +104,11 @@ test('Eigener Kraftplan fürs Highlight: nur mit AA-Rennen, heißt wie das Renne
   expect(r.road.owned).toBe(true);
   expect(r.road.tab).toBe('★ Cardiff');
   expect(r.road.label).toBe('Cardiff Halbmarathon · Kraft fürs Jahreshighlight');
-  expect(r.road.slots).toEqual(['split', 'sldl', 'row', 'calf', 'soleus', 'march']);
-  expect(r.road.intro).toMatch(/^Speziell für Cardiff Halbmarathon \(Halbmarathon\): Waden, einbeinige Kraft und Rumpf für die letzten Kilometer\./);
-  expect(r.trail.slots).toEqual(['split', 'sldl', 'row', 'calf', 'lateral', 'balance', 'swing']);
-  expect(r.trail.intro).toContain('einbeinige Kraft und Hüftpower fürs Tempo, dazu seitliche Stabilität und Gleichgewicht für Wurzeln und bergab');
-  expect(r.trail.names).toContain('Einbeinstand mit Kettlebell');
+  expect(r.road.slots).toEqual(['split', 'sldl', 'row', 'calf', 'soleus', 'abd', 'shin', 'march']); // ab 1.15 alle wichtigen Laufmuskeln
+  expect(r.road.intro).toMatch(/^Speziell für Cardiff Halbmarathon \(Halbmarathon\): alle wichtigen Laufmuskeln – .*, dazu Ausdauer in den Waden für die letzten Kilometer\. Aufwärmen mit Mobility/);
+  expect(r.trail.slots).toEqual(['split', 'sldl', 'row', 'calf', 'soleus', 'abd', 'shin', 'lateral', 'balance', 'march', 'swing']);
+  expect(r.trail.intro).toContain('dazu Hüftpower fürs Tempo, dazu seitliche Stabilität und Gleichgewicht für Wurzeln und bergab');
+  expect(r.trail.names).toEqual(expect.arrayContaining(['Einbeinstand mit Kettlebell', 'Hip Drop mit Kettlebell', 'Schienbeinheben mit Kettlebell']));
   expect(r.past).toBe(false);
   // in der Kraft-Auswahl und bei den Plänen je Krafttag
   await page.evaluate(() => { races = [{ id: 'c', name: 'Cardiff Halbmarathon', date: '2027-03-07', dist: 'hm', prio: 'A', goal: null, km: null, top: true }]; persistRaces(); profile.week.strength = [3]; persistProfile(); renderAll(); showArea('kraft'); });

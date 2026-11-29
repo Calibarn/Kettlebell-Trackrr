@@ -121,9 +121,9 @@ test('Hüfte für Läufer und Sprunggelenk: Seiten, Zeiten und Abhaken', async (
   await openMob(page, 'laeufer', 'huefte');
   await page.click(`[data-mob="${idx[0]}"]`);
   expect(await page.evaluate(() => rt.steps.map(s => [s.name, s.secs, s.sides]))).toEqual([
-    ['Hüft-CARs', 60, 2], ['Beinheben im Sitzen', 30, 2], ['Beinüberheben im Sitzen', 30, 2], ['Knieheben im Stand', 30, 2], ['90/90 mit Aufrichten', 90, 1], ['Copenhagen Hip Dips', null, 2]]);
+    ['Hüft-CARs', 60, 2], ['Beinheben im Sitzen', 30, 2], ['Beinüberheben im Sitzen', 30, 2], ['Knieheben im Stand', 30, 2], ['90/90 mit Aufrichten', 90, 1], ['Hip Drop', null, 2], ['Copenhagen Hip Dips', null, 2]]); // Hip Drop ab 1.15
   await expect(page.locator('#rt-fig svg')).toHaveCount(1);
-  for (let i = 0; i < 5; i++) await page.click('#rt-next');
+  for (let i = 0; i < 6; i++) await page.click('#rt-next');
   await expect(page.locator('#rt-name')).toHaveText('Copenhagen Hip Dips');
   await expect(page.locator('#rt-main')).toHaveText('✓ Erledigt');
   await page.click('#rt-close');
