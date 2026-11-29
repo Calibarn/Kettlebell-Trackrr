@@ -192,7 +192,7 @@ test('Hotel-Plan nur im Urlaub als Reiter; Gym/Kurs als Krafttag mit Namen, abha
   await page.evaluate(() => { profile.kit.vacation = { from: localDay(), to: addDays(localDay(), 7), gear: { kb: false, band: false, bw: true } }; persistProfile(); renderAll(); showArea('kraft'); });
   await expect(page.locator('#tabs button').first()).toHaveText('Hotel');
   const r = await page.evaluate(() => { const ex = exList('hotel'); return { n: ex.length, g: [...new Set(ex.map(x => x.g))], secs: phaseSecs('hotel', 0) + phaseSecs('hotel', 1) + phaseSecs('hotel', 2) }; });
-  expect(r).toEqual({ n: 10, g: ['bw'], secs: 28 * 60 });
+  expect(r).toEqual({ n: 10, g: ['bw'], secs: 30 * 60 }); // Cooldown ab 1.15 mit Mobility: 6 Min.
   // Gym/Kurs
   await page.evaluate(() => { profile.kit.vacation = null; const d = new Date(localDay() + 'T12:00:00').getDay(); profile.week.strength = [d]; profile.week.strengthPlan = {}; persistProfile(); renderProfile(); showArea('profil'); });
   await openSect(page, 'sect-week');

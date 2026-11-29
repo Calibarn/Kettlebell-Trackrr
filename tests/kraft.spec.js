@@ -127,7 +127,7 @@ test('Tabata läuft automatisch durch und speichert nach dem Cooldown', async ({
   await expect(page.locator('#phase-badge')).toHaveText('Pause');
   await forward(page, await page.evaluate(() => durationSecs() - secNow() + 1));
   expect(await page.evaluate(() => phase)).toBe(2);
-  await forward(page, 4 * 60 + 1);
+  await forward(page, 6 * 60 + 1); // Cooldown ab 1.15 mit Mobility: 6 Min.
   await expect(page.locator('#rate-progress')).toContainText('Alle 15 Intervalle geschafft');
   const e = await page.evaluate(() => saved.at(-1));
   expect([e.mode, e.total, e.of]).toEqual(['tabata', 15, 15]);
@@ -196,7 +196,7 @@ test('Core: EMOM läuft automatisch, jede Minute die nächste Übung, Speichern 
   await expect.poll(() => page.evaluate(() => (__spoken.at(-1) || {}).text)).toBe('Runde 2. Clean und Press im halben Kniestand, 5 je Seite');
   await forward(page, await page.evaluate(() => durationSecs() - secNow() + 1));
   expect(await page.evaluate(() => phase)).toBe(2);
-  await forward(page, 4 * 60 + 1);
+  await forward(page, 6 * 60 + 1); // Cooldown ab 1.15 mit Mobility: 6 Min.
   await expect(page.locator('#rate-progress')).toContainText('Alle 16 Minuten geschafft');
   const e = await page.evaluate(() => saved.at(-1));
   expect([e.plan, e.mode, e.total, e.of, e.cfg.at(-1)]).toEqual(['core', 'emom', 16, 16, 'rounds:4']);

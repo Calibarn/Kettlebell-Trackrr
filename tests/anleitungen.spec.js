@@ -91,7 +91,7 @@ test('Mobility-Reiter: jedes Programm und jeder Körperbereich erreichbar, Auswa
 
 test('geführte Mobility-Routine: Countdown, Seitenwechsel, Pause, Ende', async ({ page }) => {
   await openMob(page, 'laeufer', 'nachlauf');
-  await page.click('[data-mob="2"]');
+  await page.click(`[data-mob="${await page.evaluate(() => MOBILITY.routines.findIndex(r => r.id === 'nachlauf'))}"]`);
   await expect(page.locator('#routine')).toBeVisible();
   await expect(page.locator('#rt-count')).toHaveText('Schritt 1 von 6');
   await expect(page.locator('#rt-name')).toHaveText('Wadendehnung');

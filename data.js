@@ -11,7 +11,7 @@ const KB_DEFAULT = 12, DB_DEFAULT = 8;
 // Variante: [Name, Ziel, Hinweis]
 const PLANS = {
   wed: {
-    tab: 'Ganzkörper', label: 'Ganzkörper · Zirkel', short: 'Ganzkörper', mode: 'circuit', durations: [4, 21, 5],
+    tab: 'Ganzkörper', label: 'Ganzkörper · Zirkel', short: 'Ganzkörper', mode: 'circuit', durations: [4, 21, 7],
     intro: 'Feste Wiederholungen, feste Zeit, mehr Runden = Fortschritt. Saubere Technik geht vor Tempo.',
     slots: [
       { id: 'swing', v: { kb: ['Kettlebell-Swing', '10', 'Hüfte nach hinten, kraftvoll strecken, nur bis Brusthöhe'], band: ['Hüftheben mit Band', '15', 'Band über der Hüfte, Enden am Boden festhalten'], bw: ['Hüftheben', '15', 'Rückenlage, oben kurz halten'] } },
@@ -28,10 +28,10 @@ const PLANS = {
       { id: 'crunch', v: { bw: ['Stehende Knie-Ellenbogen-Crunches', '10 je Seite', 'Ohne Gewicht'] } }
     ],
     warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30', 'Schulter- und Armkreisen'], ['0:30', 'Handgelenke kreisen'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:45', 'Kniebeugen ohne Gewicht'], ['1:00', 'Ausfallschritt mit Rotation']],
-    cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Vorderer Oberschenkel'], ['0:30 × 2', 'Figure-4 Gesäß'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['0:30', 'Kindhaltung']]
+    cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Vorderer Oberschenkel'], ['0:30 × 2', 'Figure-4 Gesäß'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation'], ['0:30', 'Kindhaltung']]
   },
   run: {
-    tab: 'Läufer', label: 'Kraft für Läufer', short: 'Lauftraining', mode: 'sets', durations: [4, 26, 3],
+    tab: 'Läufer', label: 'Kraft für Läufer', short: 'Lauftraining', mode: 'sets', durations: [4, 26, 6],
     intro: 'Wiederholungen je Satz eintragen. Erst Wiederholungen steigern (bis 15), dann Tempo 3-1-1, dann schwerere Stufe oder mehr Gewicht.',
     slots: [
       { id: 'split', sets: 3, block: 'Kraft · 3 Sätze', stages: ['Split Squat', 'Split Squat · Tempo 3-1-1', 'Bulgarian Split Squat', 'Bulgarian · Tempo 3-1-1'], v: { kb: ['Split Squat', '8–15 je Seite', 'Kugel vor der Brust'], bw: ['Split Squat', '8–15 je Seite', 'Hände an der Hüfte'] } },
@@ -44,10 +44,10 @@ const PLANS = {
       { id: 'swing', sets: 3, block: 'Finisher · EMOM 3 Minuten', emom: true, setLabel: 'Min.', band: '20', v: { kb: ['Kettlebell-Swing', '10–15 pro Minute', 'Nur saubere Wiederholungen'], band: ['Hüftheben mit Band', '12–20 pro Minute', 'Oben kurz halten'], bw: ['Hüftheben', '12–20 pro Minute', 'Oben kurz halten'] } }
     ],
     warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30', 'Wadenpumpe'], ['0:30 × 2', 'Beinpendel vor/zurück'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:45', 'Ausfallschritt mit Rotation'], ['0:30', 'Schulter- und Armkreisen']],
-    cooldown: [['0:30 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Wadendehnung'], ['0:30 × 2', 'Hintere Oberschenkel']]
+    cooldown: [['0:30 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Wadendehnung'], ['0:30 × 2', 'Hintere Oberschenkel'], ['0:30 × 2', 'Knie-zur-Wand'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation']]
   },
   sun: {
-    tab: 'Oberkörper', label: 'Oberkörper · Schultern, Arme, Brust, Bauch', short: 'Oberkörper', mode: 'circuit', durations: [3, 16, 6],
+    tab: 'Oberkörper', label: 'Oberkörper · Schultern, Arme, Brust, Bauch', short: 'Oberkörper', mode: 'circuit', durations: [3, 16, 7],
     intro: 'Ruhiger Zirkel, z. B. nach dem Longrun. Die Beine haben Pause, der Cooldown lockert Hüfte und Brust.',
     slots: [
       { id: 'press', order: ['band', 'kb', 'bw'], band: '20', v: { band: ['Brustdrücken mit Band', '10–12', 'Band hinter dem oberen Rücken'], kb: ['Floor Press', '10 je Seite', 'Rückenlage, einarmig'], bw: ['Unterarmstütz', '20–40 Sek.', 'Körper in einer Linie, Knie dürfen am Boden bleiben'] } },
@@ -62,11 +62,11 @@ const PLANS = {
       { id: 'hold', v: { kb: ['Heiße Kartoffel', '30 Sek.', 'Schnell von Hand zu Hand, die Kugel bleibt immer in einer Hand'], bw: ['Seitstütz', '20–30 Sek. je Seite', 'Auf Unterarm, Knie dürfen am Boden bleiben'] } }
     ],
     warmup: [['0:45', 'Locker marschieren'], ['0:45', 'Schulter- und Armkreisen'], ['0:45', 'Wand-Engel'], ['0:45', 'Katze-Kuh']],
-    cooldown: [['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Kindhaltung'], ['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Figure-4 Gesäß'], ['0:45 × 2', 'Wadendehnung']]
+    cooldown: [['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Kindhaltung'], ['0:30 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Figure-4 Gesäß'], ['0:30 × 2', 'Wadendehnung'], ['0:30 × 2', 'Brustwirbel-Rotation im Vierfüßlerstand'], ['1:00', 'Tiefe Hocke halten']]
   }
 };
 PLANS.office = {
-  tab: 'Büro', label: 'Büro · Haltung & Rücken', short: 'Büro', mode: 'circuit', durations: [4, 12, 4],
+  tab: 'Büro', label: 'Büro · Haltung & Rücken', short: 'Büro', mode: 'circuit', durations: [4, 12, 6],
   intro: 'Gegen langes Sitzen: Hüftstreckung, oberer Rücken, Rumpf und Beweglichkeit. Ruhig und sauber – Tempo ist hier Nebensache.',
   slots: [
     { id: 'hinge', band: '20', v: { kb: ['Kettlebell-Kreuzheben', '10', 'Kugel zwischen den Füßen, Rücken lang'], band: ['Hüftheben mit Band', '15', 'Band über der Hüfte'], bw: ['Hüftheben', '15', 'Oben kurz halten'] } },
@@ -78,11 +78,11 @@ PLANS.office = {
     { id: 'tspine', v: { bw: ['Brustwirbel-Rotation im Vierfüßlerstand', '8 je Seite', 'Blick folgt dem Ellenbogen'] } }
   ],
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30', 'Schulter- und Armkreisen'], ['0:45', 'Katze-Kuh'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:30', 'Kniebeugen ohne Gewicht'], ['0:30 × 2', 'Beinpendel seitlich']],
-  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:30', 'Kindhaltung']]
+  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation'], ['1:30', 'Kindhaltung']]
 };
 // Urlaub/Hotel: nur Körpergewicht, ohne Sprünge (leise), ca. 2 × 2 m Platz, Bett oder Stuhl als Hilfe – nur während des Urlaubs als Reiter
 PLANS.hotel = {
-  tab: 'Hotel', label: 'Hotel · Körpergewicht', short: 'Hotel', mode: 'circuit', durations: [4, 20, 4], vacationOnly: true,
+  tab: 'Hotel', label: 'Hotel · Körpergewicht', short: 'Hotel', mode: 'circuit', durations: [4, 20, 6], vacationOnly: true,
   intro: 'Für unterwegs: nur Körpergewicht, ohne Sprünge – leise genug fürs Hotelzimmer. Es reichen etwa 2 × 2 m, Bett oder Stuhl helfen als Erhöhung und zum Festhalten. Gut 25 Minuten mit Aufwärmen und Cooldown.',
   slots: [
     { id: 'squat', v: { bw: ['Kniebeugen', '12–15', 'langsam runter, Fersen am Boden'] } },
@@ -97,10 +97,10 @@ PLANS.hotel = {
     { id: 'side', v: { bw: ['Seitstütz', '20–30 Sek. je Seite', 'Knie dürfen am Boden bleiben'] } }
   ],
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30', 'Schulter- und Armkreisen'], ['0:45', 'Katze-Kuh'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:30', 'Kniebeugen ohne Gewicht'], ['0:30 × 2', 'Beinpendel seitlich']],
-  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:30', 'Kindhaltung']]
+  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation'], ['1:30', 'Kindhaltung']]
 };
 PLANS.tabata = {
-  tab: 'Tabata', label: 'Tabata · Ganzkörper', short: 'Tabata', mode: 'tabata', durations: [4, 0, 4],
+  tab: 'Tabata', label: 'Tabata · Ganzkörper', short: 'Tabata', mode: 'tabata', durations: [4, 0, 6],
   intro: 'Fünf Ganzkörper-Übungen mit Kettlebell, Band oder Körpergewicht, je 20 Sek. Vollgas und 10 Sek. Pause. Läuft komplett automatisch mit Ton bei jedem Wechsel – nichts antippen, einfach mitmachen. Runden und Pause sind einstellbar.',
   slots: [
     { id: 'swing', band: '20', v: { kb: ['Kettlebell-Swing', '20 Sek. je Runde', 'Kraft aus der Hüfte, nur bis Brusthöhe'], band: ['Hüftheben mit Band', '20 Sek. je Runde', 'zügig, oben kurz anspannen'], bw: ['Hüftheben', '20 Sek. je Runde', 'zügig, oben kurz anspannen'] } },
@@ -110,11 +110,11 @@ PLANS.tabata = {
     { id: 'twist', band: '10', v: { kb: ['Übergabe im Grätschsitz', '20 Sek. je Runde', 'Aufrecht bleiben, Kugel kurz absetzen'], band: ['Holzhacker mit Band', '20 Sek. je Runde', 'Seite jede Runde wechseln'], bw: ['Bergsteiger erhöht', '20 Sek. je Runde', 'Hände erhöht, Knie im Wechsel zur Brust'] } }
   ],
   warmup: [['0:45', 'Marschieren auf der Stelle'], ['0:45', 'Schulter- und Armkreisen'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:45', 'Kniebeugen ohne Gewicht'], ['1:00', 'Ausfallschritt mit Rotation']],
-  cooldown: [['1:00', 'Locker marschieren'], ['0:30 × 2', 'Hintere Oberschenkel'], ['0:30 × 2', 'Hüftbeuger-Dehnung'], ['1:00', 'Kindhaltung']]
+  cooldown: [['1:00', 'Locker marschieren'], ['0:30 × 2', 'Hintere Oberschenkel'], ['0:30 × 2', 'Hüftbeuger-Dehnung'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation'], ['1:00', 'Kindhaltung']]
 };
 /* AMRAP: so viele Runden wie möglich in 20 Minuten mit einer Kettlebell. Fest auf Kettlebell (kbOnly). */
 PLANS.amrap = {
-  tab: 'AMRAP', label: 'AMRAP · Ganzkörper mit einer Kettlebell', short: 'AMRAP', mode: 'circuit', kbOnly: true, durations: [4, 20, 4],
+  tab: 'AMRAP', label: 'AMRAP · Ganzkörper mit einer Kettlebell', short: 'AMRAP', mode: 'circuit', kbOnly: true, durations: [4, 20, 6],
   intro: 'So viele Runden wie möglich in 20 Minuten (AMRAP) mit einer Kettlebell: fünf Ganzkörper-Übungen am Stück, Pausen nimmst du dir nach Bedarf. Ergebnis = Runden + Übungen. Ein Gewicht wählen, mit dem auch die letzten Wiederholungen sauber bleiben.',
   slots: [
     { id: 'thruster', v: { kb: ['Rotational Thruster', '10 je Seite', 'Aus der Hocke aufdrehen und schräg nach oben drücken'] } },
@@ -126,11 +126,11 @@ PLANS.amrap = {
     { id: 'row', v: { kb: ['Einarmiges Rudern', '10 je Seite', 'Vorgebeugt, freie Hand auf dem Oberschenkel'] } }
   ],
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30', 'Schulter- und Armkreisen'], ['0:30', 'Handgelenke kreisen'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:30', 'Kniebeugen ohne Gewicht'], ['0:45', 'Ausfallschritt mit Rotation'], ['0:30', 'Halo um den Kopf']],
-  cooldown: [['0:30 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Vorderer Oberschenkel'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Kindhaltung']]
+  cooldown: [['0:30 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Vorderer Oberschenkel'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['0:30 × 2', 'Brustwirbel-Rotation im Vierfüßlerstand'], ['1:00', 'Tiefe Hocke halten'], ['1:00', 'Kindhaltung']]
 };
 /* Core: EMOM mit einer Kettlebell, komplett im Knien. Fest auf Kettlebell – die Geräte-Auswahl gilt hier nicht (kbOnly). */
 PLANS.core = {
-  tab: 'Core', label: 'Core · Oberkörper & Rumpf im Knien', short: 'Core', mode: 'emom', kbOnly: true, durations: [4, 0, 4], emomDefault: 4, // ab 1.14 vier Übungen: 4 Runden = 16 Min. (wie vorher etwa 15)
+  tab: 'Core', label: 'Core · Oberkörper & Rumpf im Knien', short: 'Core', mode: 'emom', kbOnly: true, durations: [4, 0, 6], emomDefault: 4, // ab 1.14 vier Übungen: 4 Runden = 16 Min. (wie vorher etwa 15)
   intro: 'EMOM mit einer Kettlebell, komplett im Knien: Zu Beginn jeder Minute die Wiederholungen der nächsten Übung, im Rest der Minute Pause. Vier Übungen im Wechsel – drei mit der Kugel, eine ohne –, 4 Runden = 16 Minuten. Ohne die Beine als breite Basis muss der Rumpf jede Bewegung stabilisieren. Läuft automatisch mit Ton und Ansage.',
   slots: [
     { id: 'cleanpress', v: { kb: ['Clean & Press im halben Kniestand', '5 je Seite', 'Pressarm auf der Seite des Knies am Boden'] } },
@@ -140,13 +140,13 @@ PLANS.core = {
     { id: 'heeltap', v: { bw: ['Fersen tippen im Kniestand', '8 je Seite', 'Hüfte bleibt vorne, nur der Oberkörper neigt sich'] } }
   ],
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30', 'Schulter- und Armkreisen'], ['0:30', 'Handgelenke kreisen'], ['0:45', 'Katze-Kuh'], ['0:45', 'Ausfallschritt mit Rotation'], ['0:30', 'Kettlebell-Kreuzheben'], ['0:30', 'Halo um den Kopf']],
-  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:30', 'Kindhaltung']]
+  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['0:30 × 2', 'Brustwirbel-Rotation im Vierfüßlerstand'], ['1:00', 'Tiefe Hocke halten'], ['1:30', 'Kindhaltung']]
 };
 /* Finisher: kurzer Rumpf-Block im Grätschsitz, EMOM mit einer Kettlebell (Idee aus einem Video: „1 kettlebell, 10 minutes, core finisher“).
    Im Sitzen helfen Beine und Hüfte nicht mit – der Rumpf muss drehen, halten und drücken. Fest auf Kettlebell (kbOnly),
    einzige Ausnahme ist der Unterarmstütz am Ende (nur Körpergewicht). */
 PLANS.sitcore = {
-  tab: 'Finisher', label: 'Finisher · Rumpf im Grätschsitz', short: 'Finisher', mode: 'emom', kbOnly: true, durations: [2, 0, 2], emomRounds: [2, 3, 4], emomDefault: 3,
+  tab: 'Finisher', label: 'Finisher · Rumpf im Grätschsitz', short: 'Finisher', mode: 'emom', kbOnly: true, durations: [2, 0, 3], emomRounds: [2, 3, 4], emomDefault: 3,
   intro: 'Kurzer Rumpf-Finisher mit einer Kettlebell im Grätschsitz, zum Schluss ein richtiger Plank – passt nach einem lockeren Lauf oder ans Ende einer Krafteinheit. EMOM: Zu Beginn jeder Minute die nächste Übung, im Rest der Minute Pause. Vier Übungen im Grätschsitz und der Unterarmstütz ohne Kugel, 3 Runden = 15 Minuten. Ohne Beine und Hüfte muss der Rumpf drehen, halten und drücken. Kommst du im Grätschsitz nicht aufrecht hin (runder unterer Rücken), setz dich auf ein Kissen oder beuge die Knie leicht.',
   slots: [
     { id: 'vchop', v: { kb: ['V-Chop im Grätschsitz', '5 je Seite', 'Arme lang, aus den Rippen drehen'] } },
@@ -157,12 +157,12 @@ PLANS.sitcore = {
     { id: 'plank', v: { bw: ['Unterarmstütz', '40 Sek.', 'Körper in einer Linie, Bauch und Gesäß fest'] } }
   ],
   warmup: [['0:45', 'Schulter- und Armkreisen'], ['0:45', 'Katze-Kuh'], ['0:30', 'Halo um den Kopf']],
-  cooldown: [['0:30 × 2', 'Hintere Oberschenkel'], ['1:00', 'Kindhaltung']]
+  cooldown: [['0:30 × 2', 'Hintere Oberschenkel'], ['1:00', 'Tiefe Hocke halten'], ['1:00', 'Kindhaltung']]
 };
 /* Stand-Core: drei Rumpfübungen im Stehen mit einer Kettlebell, die Spaß machen (Idee aus einem Video: „Starke Mitte? 3 Kettlebell-Übungen,
    die Spaß machen“). Die heiße Kartoffel ohne Werfen – die Kugel bleibt immer in einer Hand. Fest auf Kettlebell (kbOnly). */
 PLANS.standcore = {
-  tab: 'Stand-Core', label: 'Stand-Core · Rumpf im Stehen', short: 'Stand-Core', mode: 'emom', kbOnly: true, durations: [3, 0, 2], emomRounds: [2, 3, 4], emomDefault: 3,
+  tab: 'Stand-Core', label: 'Stand-Core · Rumpf im Stehen', short: 'Stand-Core', mode: 'emom', kbOnly: true, durations: [3, 0, 4], emomRounds: [2, 3, 4], emomDefault: 3,
   intro: 'Drei Rumpfübungen im Stehen mit einer Kettlebell, die Spaß machen: Heiße Kartoffel, Slingshot mit Blocker und Überkopfdrücken auf einem Bein. EMOM: Zu Beginn jeder Minute die nächste Übung, im Rest der Minute Pause. 3 Runden = 9 Minuten – als kurze Einheit oder als Finisher nach einem lockeren Lauf.',
   slots: [
     { id: 'potato', v: { kb: ['Heiße Kartoffel', '30 Sek.', 'Füße eng = schwerer; die Kugel bleibt immer in einer Hand'] } },
@@ -170,7 +170,7 @@ PLANS.standcore = {
     { id: 'slpress', v: { kb: ['Einbeiniges Überkopfdrücken', '5 je Seite', 'Knie auf Hüfthöhe, Rippen unten'] } }
   ],
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30', 'Schulter- und Armkreisen'], ['0:30', 'Handgelenke kreisen'], ['0:30', 'Ausfallschritt mit Rotation'], ['0:30', 'Hüftbeuge ohne Gewicht'], ['0:30', 'Halo um den Kopf']],
-  cooldown: [['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Kindhaltung']]
+  cooldown: [['0:30 × 2', 'Brustdehnung am Türrahmen'], ['0:30 × 2', 'Brustwirbel-Rotation im Vierfüßlerstand'], ['1:00', 'Tiefe Hocke halten'], ['1:00', 'Kindhaltung']]
 };
 
 /* Kraft speziell fürs Jahreshighlight (ab 1.14): erscheint nur, wenn ein AA-Rennen ansteht, und heißt wie das Rennen.
@@ -212,15 +212,15 @@ PLANS.aa = {
   get slots() { const r = aaRace(); return r ? AA_SLOTS.filter(sl => aaFits(sl, r)) : AA_SLOTS; },
   get durations() { return [6, Math.round(this.slots.length * 3.4), 8]; },
   // ab 1.15 die eierlegende Wollmilchsau: Aufwärmen als Mobility für Sprunggelenk, Hüfte und Brustwirbelsäule (6 Min.),
-  // Cooldown als Dehnen plus Mobility (8 Min.) – Hüftbeuger, hintere Oberschenkel, Wade, Soleus, Gesäß, Adduktoren, Hüftrotation, Brustwirbelsäule
+  // Cooldown als Dehnen plus Mobility (8 Min.) – Hüftbeuger, hintere Oberschenkel, Wade, Soleus, Gesäß, tiefe Hocke, Hüftrotation, Brustwirbelsäule
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30 × 2', 'Knie-zur-Wand'], ['0:30 × 2', 'Beinpendel vor/zurück'], ['0:30 × 2', 'Beinpendel seitlich'], ['0:30 × 2', 'Hüft-CARs'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:45', 'Ausfallschritt mit Rotation']],
-  cooldown: [['0:30 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Hintere Oberschenkel'], ['0:30 × 2', 'Wadendehnung'], ['0:30 × 2', 'Soleus-Dehnung'], ['0:30 × 2', 'Figure-4 Gesäß'], ['0:30 × 2', 'Adduktoren'], ['1:00', '90/90-Hüftrotation'], ['0:30 × 2', 'Brustwirbel-Rotation im Vierfüßlerstand']]
+  cooldown: [['0:30 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Hintere Oberschenkel'], ['0:30 × 2', 'Wadendehnung'], ['0:30 × 2', 'Soleus-Dehnung'], ['0:30 × 2', 'Figure-4 Gesäß'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation'], ['0:30 × 2', 'Brustwirbel-Rotation im Vierfüßlerstand']]
 };
 /* Miniband: kurze Gummischlaufe (5 Stärken) – Beine und Hüfte fürs Laufen. Zirkel, fest mit Miniband (miniOnly): Übungen ohne Gerätewahl,
    die Stärke wählt man einmal für den Plan (steht in „Zuletzt“/Verlauf). Nur sichtbar, wenn unter Profil → Geräte ein Miniband eingetragen ist. */
 const MINI_LEVELS = ['Light', 'Medium', 'Heavy', 'X-Heavy', 'XX-Heavy'];
 PLANS.mini = {
-  tab: 'Miniband', label: 'Miniband · Beine fürs Laufen', short: 'Miniband', mode: 'circuit', miniOnly: true, durations: [3, 18, 3],
+  tab: 'Miniband', label: 'Miniband · Beine fürs Laufen', short: 'Miniband', mode: 'circuit', miniOnly: true, durations: [3, 18, 5],
   intro: 'Mit dem kurzen Gummiband: Gesäß, seitliche Hüfte und Beine – genau die Muskeln, die beim Laufen Becken und Knie stabil halten. Erst im Stehen, dann im Vierfüßlerstand, zum Schluss liegend. Gehen 15 saubere Wiederholungen leicht, die nächste Band-Stärke.',
   slots: [
     { id: 'walk', v: { bw: ['Seitliches Gehen mit Miniband', '12 Schritte je Richtung', 'Leicht in der Hocke, Band immer gespannt'] } },
@@ -234,7 +234,7 @@ PLANS.mini = {
     { id: 'clam', v: { bw: ['Clamshells mit Miniband', '15 je Seite', 'Füße bleiben zusammen'] } }
   ],
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:45', 'Kniebeugen ohne Gewicht'], ['0:30 × 2', 'Beinpendel seitlich']],
-  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:45 × 2', 'Figure-4 Gesäß']]
+  cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:45 × 2', 'Figure-4 Gesäß'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation']]
 };
 const EMOM_DEFAULT = { rounds: 5 }, EMOM_ROUNDS = [4, 5, 6];
 const EMOM_PLAN_TEXT = 'EMOM heißt „Every Minute On the Minute“: Zu Beginn jeder Minute die angegebenen Wiederholungen, im Rest der Minute Pause. Dann folgt die nächste Übung. Die App sagt jeden Minutenwechsel per Ton und Ansage an, 3-2-1 vorher. Brauchst du mehr als etwa 45 Sekunden, nimm eine Wiederholung weniger.';
@@ -388,6 +388,8 @@ Object.assign(GUIDES, {
   // Mobility
   '90/90-Hüftrotation': { steps: ['Auf den Boden setzen, beide Knie etwa 90 Grad gebeugt: ein Bein vorne, eines seitlich hinten.', 'Oberkörper aufrecht, dann langsam über das vordere Schienbein neigen.', 'Knie zur anderen Seite kippen und wechseln.'], effect: 'Innen- und Außenrotation der Hüfte – Basis für einen freien Laufschritt.', cue: 'Mit den Händen hinter dem Körper abstützen, wenn nötig.' },
   'Tauben-Dehnung': { steps: ['Aus dem Vierfüßlerstand ein Knie nach vorne hinter die Hand bringen, Schienbein schräg.', 'Hinteres Bein lang nach hinten strecken.', 'Aufrecht halten oder Oberkörper langsam nach vorne ablegen; dann wechseln.'], effect: 'Dehnt Gesäß und Hüftaußenrotatoren intensiv.', cue: 'Bei Kniedruck stattdessen Figure-4 im Sitzen.' },
+  'Tiefe Hocke mit Halt': { steps: ['An einem Türrahmen, einer Türklinke oder einem Tischbein festhalten. Füße etwas breiter als hüftbreit, Zehen leicht nach außen.', 'Mit Halt tief in die Hocke sinken – die Arme helfen, aufrecht zu bleiben, die Fersen bleiben am Boden.', 'Halten und ruhig atmen, dabei langsam das Gewicht von einem Fuß auf den anderen verlagern.'], effect: 'Erste Stufe zur tiefen Hocke: Sprunggelenke, Hüfte und Rücken gewöhnen sich an die Position, ohne dass du nach hinten kippst.', cue: 'Fersen heben ab? Ein Buch oder die gerollte Matte unterlegen und über die Wochen flacher werden.' },
+  'Goblet-Hocke halten': { steps: ['Kugel an den Griffen vor der Brust halten. Füße etwas breiter als hüftbreit, Zehen leicht nach außen.', 'Tief in die Hocke sinken – die Kugel vorne ist das Gegengewicht, so bleibst du leichter aufrecht.', 'Unten die Ellenbogen sanft gegen die Knie drücken und langsam von Seite zu Seite schieben.'], effect: 'Zweite Stufe: mobilisiert Hüfte und Sprunggelenke unter leichter Last, die Kugel hält dich im Gleichgewicht.', cue: 'Rücken lang, Fersen unten, Knie folgen den Zehen. Ohne Kugel: Arme lang nach vorne.' },
   'Tiefe Hocke halten': { steps: ['Füße etwas breiter als hüftbreit, Zehen leicht nach außen.', 'Tief in die Hocke sinken, Fersen am Boden, Ellenbogen drücken die Knie sanft nach außen.', 'Halten und ruhig atmen.'], effect: 'Mobilisiert Hüfte, Sprunggelenke und unteren Rücken.', cue: 'Fersen heben ab? Etwas Festes zum Festhalten nutzen oder Fersen leicht erhöhen.' },
   "World's Greatest Stretch": { steps: ['Großer Ausfallschritt, beide Hände innen neben dem vorderen Fuß aufstützen.', 'Inneren Arm Richtung Decke drehen, Blick folgt der Hand.', 'Zurück, Seite wechseln.'], effect: 'Hüftbeuger, Hüfte, Brustwirbelsäule und hintere Oberschenkel in einer Bewegung.', cue: 'Hinteres Knie darf am Boden abgelegt werden.' },
   'Open Book': { steps: ['Seitlage, Knie 90 Grad angewinkelt, Arme lang nach vorne, Handflächen aufeinander.', 'Oberen Arm im Bogen zur anderen Seite öffnen, Blick folgt.', 'Langsam zurück; Seite wechseln.'], effect: 'Rotation der Brustwirbelsäule, öffnet Brust und Schultern.', cue: 'Knie bleiben aufeinander liegen.' },
@@ -684,6 +686,8 @@ const MOBILITY = {
   routines: [
     { id: 'morgens', tab: 'alltag', label: 'Morgens', title: 'Morgens', time: '5 Min.', intro: 'Fünf Minuten nach dem Aufstehen: Rücken, Hüfte, Schultern und Nacken in Gang bringen.', steps: [['1 Min.', 'Katze-Kuh'], ['1 Min.', "World's Greatest Stretch"], ['1 Min.', '90/90-Hüftrotation'], ['1 Min.', 'Wand-Engel'], ['1 Min.', 'Kinn-Rückzug']] },
     { id: 'sitzen', tab: 'alltag', label: 'Nach dem Sitzen', title: 'Nach dem Sitzen', time: '6 Min.', intro: 'Gegenprogramm zum Schreibtisch: Hüftbeuger, Brust und Brustwirbelsäule öffnen, Nacken entlasten.', steps: [['1:30 Min.', 'Hüftbeuger-Dehnung'], ['1 Min.', 'Brustdehnung am Türrahmen'], ['1 Min.', 'Brustwirbel-Rotation im Vierfüßlerstand'], ['1 Min.', 'Tiefe Hocke halten'], ['30 Sek.', 'Kinn-Rückzug'], ['1 Min.', 'Nackendehnung seitlich']] },
+    // ab 1.15: die tiefe Hocke in drei Stufen – mit Halt, mit Kugel als Gegengewicht, frei; vorher Sprunggelenk (meist der Engpass) und Hüfte
+    { id: 'hocke', tab: 'alltag', label: 'Tiefe Hocke', title: 'Tiefe Hocke', time: '10 Min.', intro: 'Täglich oder so oft es geht: erst Sprunggelenke und Hüfte lockern, dann in drei Stufen in die Hocke – mit Halt, mit Kugel als Gegengewicht, frei. Bleib bei der Stufe, die sauber klappt; die anderen dürfen kürzer sein. Heben die Fersen ab, ein Buch unterlegen und über die Wochen flacher werden. Schmerz im Knie: aufhören. Rechne mit einigen Wochen.', steps: [['1 Min.', 'Fußgelenkkreisen'], ['10 je Seite', 'Knie-zur-Wand'], ['45 Sek. je Seite', 'Soleus-Dehnung'], ['8 je Seite', '90/90-Hüftrotation'], ['30 Sek. je Seite', 'Adduktoren'], ['1 Min.', 'Tiefe Hocke mit Halt'], ['1 Min.', 'Goblet-Hocke halten'], ['1 Min.', 'Tiefe Hocke halten']] },
     { id: 'nachlauf', tab: 'laeufer', label: 'Nach dem Lauf', title: 'Nach dem Laufen', time: '8 Min.', intro: 'Ruhiges Dehnen nach dem Lauf: Waden, Hüfte und Oberschenkel. Nach sehr harten Einheiten nur sanft.', steps: [['1:30 Min.', 'Wadendehnung'], ['1:30 Min.', 'Hüftbeuger-Dehnung'], ['1 Min.', 'Vorderer Oberschenkel'], ['1 Min.', 'Hintere Oberschenkel'], ['1:30 Min.', 'Tauben-Dehnung'], ['1:30 Min.', 'Knie-zur-Wand']] },
     { id: 'huefte', tab: 'laeufer', label: 'Hüfte', title: 'Hüfte für Läufer', time: '10 Min.', intro: 'Aktive Beweglichkeit und Kraft für die Hüfte, gut 2–3 × pro Woche – mit dem Hip Drop gegen die absinkende Hüfte. Nicht direkt vor Intervallen: Die Copenhagen Hip Dips sind echtes Krafttraining.', steps: [['2 Min.', 'Hüft-CARs'], ['1 Min.', 'Beinheben im Sitzen'], ['1 Min.', 'Beinüberheben im Sitzen'], ['1 Min.', 'Knieheben im Stand'], ['1:30 Min.', '90/90 mit Aufrichten'], ['15 je Seite', 'Hip Drop'], ['6 je Seite', 'Copenhagen Hip Dips']] },
     { id: 'sprung', tab: 'laeufer', label: 'Sprunggelenk', title: 'Sprunggelenk', time: '6 Min.', intro: 'Beweglichkeit, Kraft und Gleichgewicht für Sprunggelenk und Fuß. Passt an Ruhetagen oder nach einem lockeren Lauf.', steps: [['1 Min.', 'Fußgelenkkreisen'], ['1:30 Min.', 'Sprunggelenk mit Kettlebell'], ['1:30 Min.', 'Soleus-Dehnung'], ['1 Min.', 'Schienbeinheben'], ['1 Min.', 'Einbeinstand']] },
@@ -982,9 +986,11 @@ PREP.mat.push('Dead Bug mit Kurzhantel', 'Floor Press mit Kurzhanteln', 'Pullove
 const APP_VERSION = '1.15';
 // Ein Eintrag pro Tag: Änderungen desselben Tages kommen in den Eintrag des Tages (aka = frühere ids für „schon gesehen“)
 const CHANGELOG = [
-  { id: '2026-11-30', date: '2026-11-30', version: '1.15', title: 'Highlight-Plan mit allen Laufmuskeln, Hip Drop', items: [
+  { id: '2026-11-30', date: '2026-11-30', version: '1.15', title: 'Highlight-Plan mit allen Laufmuskeln, Hip Drop, tiefe Hocke', items: [
     ['Highlight-Plan: alle Laufmuskeln und Mobility', 'Der Kraftplan fürs Jahreshighlight deckt jetzt alle wichtigen Laufmuskeln ab – für jede Distanz auch Gesäß seitlich (Hip Drop), Schienbein, Soleus sowie Rumpf und Hüftbeuger. Das Aufwärmen ist Mobility für Sprunggelenk, Hüfte und Brustwirbelsäule (6 Min.), der Cooldown Dehnen plus Mobility (8 Min.).', 'neu'],
-    ['Hip Drop gegen die absinkende Hüfte', 'Neue Übung Hip Drop, mit 10-Sekunden-Test in der Anleitung: Sinkt beim Stehen auf einem Bein die Hüfte auf der freien Seite ab, passiert das beim Laufen bei jedem Schritt – bei verletzten Läufern war das am auffälligsten (Bramah et al. 2018). Steht im Highlight-Plan und in Mobility → Läufer → Hüfte (2–3 × pro Woche). Dazu Schienbeinheben mit Kugel oder Band.', 'neu']
+    ['Hip Drop gegen die absinkende Hüfte', 'Neue Übung Hip Drop, mit 10-Sekunden-Test in der Anleitung: Sinkt beim Stehen auf einem Bein die Hüfte auf der freien Seite ab, passiert das beim Laufen bei jedem Schritt – bei verletzten Läufern war das am auffälligsten (Bramah et al. 2018). Steht im Highlight-Plan und in Mobility → Läufer → Hüfte (2–3 × pro Woche). Dazu Schienbeinheben mit Kugel oder Band.', 'neu'],
+    ['Tiefe Hocke', 'Unter Mobility → Alltag gibt es die Einheit „Tiefe Hocke“ (10 Min.): erst Sprunggelenke und Hüfte lockern, dann in drei Stufen in die Hocke – mit Halt, mit Kugel als Gegengewicht, frei.', 'neu'],
+    ['Mehr Mobility im Cooldown', 'Alle Kraftpläne haben im Cooldown jetzt Mobility: überall 1 Minute tiefe Hocke, dazu je nach Plan 90/90-Hüftrotation, Rotation der Brustwirbelsäule oder Knie zur Wand. Die Cooldowns werden dadurch 1–2 Minuten länger.', 'ux']
   ] },
   { id: '2026-11-29', date: '2026-11-29', version: '1.14', title: 'Jahreshighlight mit eigenem Kraftplan, Schlüssel-Longruns', items: [
     ['Jahreshighlight (AA)', 'Bei den Rennen gibt es jetzt AA – Jahreshighlight: dein wichtigstes Rennen des Jahres. Davon gibt es nur eines je Jahr – wählst du ein zweites, wird das alte zu A. Andere A-Rennen in seinem Block plant die App dort wie B-Rennen mit: Das Highlight gewinnt, so wie A gegen B.', 'neu'],

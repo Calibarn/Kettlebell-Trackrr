@@ -9,7 +9,7 @@ Mein persönlicher Trainings-Begleiter als Web-App für iPhone und Android – K
   - Ganzkörper (Zirkel), Tabata (komplett automatisch, mit Kettlebell, Band oder Körpergewicht), Läufer (Sätze mit Progression), Oberkörper (z. B. nach dem Longrun), Core (EMOM im Knien), Finisher (EMOM im Grätschsitz) und Stand-Core (EMOM im Stehen), alle drei fest mit Kettlebell, Miniband (Beine fürs Laufen, nur mit Miniband im Profil), Büro (Haltung & Rücken)
   - Geräte je Plan (z. B. Ganzkörper: Kettlebell + Körpergewicht, Tabata: Kettlebell, Läufer: Band), darunter „Du brauchst“ (Gewichte, Bänder, Matte …); Urlaub von–bis im Profil: nur Körpergewicht. Kettlebell, Bänder und Körpergewicht wählen – je Übung wird automatisch die wirksamste Variante aus der Auswahl genommen (Rangfolge mit Begründung in `data.js`, `BEST`). Ohne Auswahl gilt Körpergewicht. Die Auswahl wird gemerkt.
   - Gewicht je Übung (vorbelegt 12 kg) und Bandstärke unter „Übungen, Geräte & Gewichte“
-  - Ton-Countdown und Sprachansagen (nächste Übung, Seitenwechsel, Rundenende), automatische Aufwärm-/Cooldown-Abläufe, Zeitübungen, Swing-EMOM
+  - Ton-Countdown und Sprachansagen (nächste Übung, Seitenwechsel, Rundenende), automatische Aufwärm-/Cooldown-Abläufe (Cooldown mit Mobility, überall 1 Min. tiefe Hocke), Zeitübungen, Swing-EMOM
   - Bestwerte vergleichen nur Einheiten mit gleichem Aufbau; nach dem Speichern Zusammenfassung mit neuem Bestwert
   - Progressionshinweise: Läufer-Plan bei allen Sätzen an der Obergrenze (nächste Stufe, Gewicht, Band), Tabata nach drei kompletten Einheiten (8 Runden, dann 60 Sek. Pause), Core nach drei kompletten Einheiten eine Runde mehr
   - Gefühlte Anstrengung (1–10) und Notiz je Einheit, nachträglich im Verlauf änderbar
@@ -32,7 +32,7 @@ Mein persönlicher Trainings-Begleiter als Web-App für iPhone und Android – K
   - Ton & Ansagen
 - **Mobility** (ohne Tracking), in Reitern wie Laufen
   - Läufer: Nach dem Lauf, Hüfte, Sprunggelenk, Füße & Achillessehne
-  - Alltag: Morgens, Nach dem Sitzen
+  - Alltag: Morgens, Nach dem Sitzen, Tiefe Hocke (in drei Stufen: mit Halt, mit Kugel, frei)
   - Übungen nach Körperbereich: Hüfte, Rücken, Schultern, Beine & Fuß
   - Recovery: Sauna eintragen (Datum, optional Gänge), Verlauf und Anleitung; feste Sauna-Tage (Profil → Trainingswoche) stehen in „Heute dran“ mit Hinweis passend zum Training (Rennen heute/morgen → lieber nicht, harter Lauf → erst laufen, morgen hart → mild)
   - Kurzprogramme mit geführtem Timer inkl. Seitenwechsel und Ansage
