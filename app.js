@@ -160,7 +160,7 @@ const owns = g => g === 'bw' || (g === 'kb' ? profile.kit.kb.length > 0 : g === 
 // Reine Kettlebell-Pläne nur mit Kettlebell im Profil – und im Urlaub nur, wenn sie dort dazugeschaltet ist
 // Hotel nur im Urlaub; Kettlebell-Pläne nur mit Kettlebell (im Urlaub nur, wenn sie für den Urlaub dazugeschaltet ist)
 // Miniband-Plan nur mit Miniband im Profil (das kleine Band darf auch in den Urlaub)
-const planOwned = pk => PLANS[pk].vacationOnly ? !!vacation() : PLANS[pk].miniOnly ? owns('mini') : !PLANS[pk].kbOnly || (owns('kb') && (!vacation() || vacation().gear.kb));
+const planOwned = pk => PLANS[pk].topOnly ? !!topRace() : PLANS[pk].vacationOnly ? !!vacation() : PLANS[pk].miniOnly ? owns('mini') : !PLANS[pk].kbOnly || (owns('kb') && (!vacation() || vacation().gear.kb));
 const miniLevel = () => { const c = choices['mini.cfg']; return isObj(c) && MINI_LEVELS.includes(c.level) ? c.level : 'Medium'; };
 function availableGears(sl, pk) {
   if (pk && PLANS[pk].kbOnly) return sl.v.kb ? ['kb'] : []; // Kettlebell-Pläne: Übungen ohne Kugel (Plank im Finisher) bleiben Körpergewicht
@@ -1631,6 +1631,8 @@ const PRIO_SHOW = { A: 'A', M: 'B', B: 'C' }, prioText = p => PRIO_SHOW[p] || p,
    Nur eines je Kalenderjahr. Ein anderes A-Rennen, das in Vorbereitung, Tapering oder Erholung des Highlights fällt, plant die App dort
    wie ein B-Rennen mit – das Highlight gewinnt, so wie A gegen B gewinnt. */
 const isTop = r => r.prio === 'A' && r.top === true;
+// nächstes Jahreshighlight (für den eigenen Kraftplan); beim Laden vor `races` noch keins
+function topRace() { try { const today = localDay(); return races.find(r => isTop(r) && r.date >= today && !r.dns) || null; } catch (e) { return null; } }
 const prioBadge = r => isTop(r) ? 'AA' : prioText(r.prio), prioCls = r => isTop(r) ? 'AA' : r.prio;
 // Vorbereitung (ab dem ersten Grundlagen-Wochenstart) bis Ende der Erholung eines Rennens; überlappt das Rennen samt seiner Erholung damit?
 const blockSpan = a => { const d = SEASON.dist[a.dist], aw = weekStart(a.date), ph = d.phases; return [addDays(aw, -7 * (ph.base + ph.build + ph.spec + ph.taper - 1)), addDays(aw, 7 * d.recover.length)]; };
@@ -2016,7 +2018,8 @@ const PREP_PLANS = {
 const prepKey = x => x.a ? 'race' : x.phase === 'recover' ? (x.k === 0 ? 'rec0' : 'recover') : PREP_PLANS[x.phase] ? x.phase : null;
 const prepTop = x => !!x && mod('laufen') && !!x.target && isTop(x.target) && !!prepKey(x);
 function prepWeek(x, noLegs) {
-  const w = profile.week, pool = rotPool(), list = PREP_PLANS[prepKey(x)].filter(pk => pool.includes(pk)), out = {};
+  // der eigene Plan fürs Highlight ersetzt „Läufer“
+  const w = profile.week, pool = rotPool(), list = PREP_PLANS[prepKey(x)].map(pk => pk === 'run' && pool.includes('aa') ? 'aa' : pk).filter(pk => pool.includes(pk)), out = {};
   if (!list.length) return null;
   const today = localDay(), doneWeek = new Set(saved.filter(e => e.date >= x.week && e.date < addDays(x.week, 7) && e.date <= today).map(e => e.plan));
   let left = list.filter(pk => !doneWeek.has(pk)); if (!left.length) left = list.slice();

@@ -88,3 +88,33 @@ test.describe('mit Startseite', () => {
     expect(s[2][1]).toMatch(/^8 × wiederholen: Training Strecke 1 km, Ziel Tempo .* · Erholung Strecke 1 km$/);
   });
 });
+
+test('Eigener Kraftplan fürs Highlight: nur mit AA-Rennen, heißt wie das Rennen, Übungen nach Distanz, Trail und Dunkelheit', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    races = []; persistRaces();
+    const none = [planOwned('aa'), PLANS.aa.slots.length === AA_SLOTS.length];
+    races = [{ id: 'c', name: 'Cardiff Halbmarathon', date: '2027-03-07', dist: 'hm', prio: 'A', goal: null, km: null, top: true }]; persistRaces();
+    const road = { owned: planOwned('aa'), tab: PLANS.aa.tab, slots: PLANS.aa.slots.map(s => s.id), intro: PLANS.aa.intro, label: PLANS.aa.label };
+    races[0] = Object.assign({}, races[0], { dist: '10k', km: 11, trail: true, dark: true }); persistRaces();
+    const trail = { slots: PLANS.aa.slots.map(s => s.id), intro: PLANS.aa.intro, names: exList('aa').map(x => x.name) };
+    races[0].date = '2026-01-01'; persistRaces(); // vorbei: Plan verschwindet
+    return { none, road, trail, past: planOwned('aa') };
+  });
+  expect(r.none).toEqual([false, true]);
+  expect(r.road.owned).toBe(true);
+  expect(r.road.tab).toBe('★ Cardiff');
+  expect(r.road.label).toBe('Cardiff Halbmarathon · Kraft fürs Jahreshighlight');
+  expect(r.road.slots).toEqual(['split', 'sldl', 'row', 'calf', 'soleus', 'march']);
+  expect(r.road.intro).toMatch(/^Speziell für Cardiff Halbmarathon \(Halbmarathon\): Waden, einbeinige Kraft und Rumpf für die letzten Kilometer\./);
+  expect(r.trail.slots).toEqual(['split', 'sldl', 'row', 'calf', 'lateral', 'balance', 'swing']);
+  expect(r.trail.intro).toContain('einbeinige Kraft und Hüftpower fürs Tempo, dazu seitliche Stabilität und Gleichgewicht für Wurzeln und bergab');
+  expect(r.trail.names).toContain('Einbeinstand mit Kettlebell');
+  expect(r.past).toBe(false);
+  // in der Kraft-Auswahl und bei den Plänen je Krafttag
+  await page.evaluate(() => { races = [{ id: 'c', name: 'Cardiff Halbmarathon', date: '2027-03-07', dist: 'hm', prio: 'A', goal: null, km: null, top: true }]; persistRaces(); profile.week.strength = [3]; persistProfile(); renderAll(); showArea('kraft'); });
+  await expect(page.locator('[data-plan="aa"]')).toHaveText('★ Cardiff');
+  await page.click('[data-plan="aa"]');
+  await expect(page.locator('#worklist')).toContainText('Wadenheben mit gebeugtem Knie');
+  await page.evaluate(() => { renderProfile(); showArea('profil'); document.getElementById('sect-week').open = true; });
+  await expect(page.locator('#weekpanel [data-wkplan="3"] option[value="aa"]')).toHaveText('★ Cardiff');
+});

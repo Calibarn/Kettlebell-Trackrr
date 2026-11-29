@@ -95,8 +95,8 @@ test('Jahreshighlight: Wechsel nach Phase – Grundlage, Aufbau, spezifisch, Tap
     const wk = w => [3, 5, 6].map(wd => dayPlan(wd, addDays(w, dayIdx(wd))));
     const out = { phases: ['2026-12-07', '2027-01-04', '2027-02-01', '2027-02-22', '2027-03-01', '2027-03-08'].map(w => weekOf(w).phase + (weekOf(w).a ? '/a' : '')),
       base: wk('2026-12-07'), base2: wk('2026-12-14'), build: wk('2027-01-04'), spec: wk('2027-02-01'), taper: wk('2027-02-22'), race: wk('2027-03-01').slice(0, 2), rec0: wk('2027-03-08'), before: dayPlan(3, '2026-12-02') };
-    // in der Woche schon Läufer gemacht (Montag): dann nicht noch einmal
-    saved = [{ plan: 'run', date: '2026-11-30', total: 1 }];
+    // in der Woche schon den Highlight-Plan gemacht (Montag): dann nicht noch einmal
+    saved = [{ plan: 'aa', date: '2026-11-30', total: 1 }];
     out.doneRun = wk('2026-11-30');
     // ohne Highlight: wieder der Reihe nach, im Tapering nur ohne Beine
     saved = []; delete races[0].top; persistRaces();
@@ -105,16 +105,16 @@ test('Jahreshighlight: Wechsel nach Phase – Grundlage, Aufbau, spezifisch, Tap
     return out;
   });
   expect(r.phases).toEqual(['base', 'build', 'spec', 'taper', 'taper/a', 'recover']);
-  expect(r.base).toEqual(['run', 'wed', 'sun']);
+  expect(r.base).toEqual(['aa', 'wed', 'sun']); // eigener Plan fürs Highlight statt Läufer
   expect(r.base2).toEqual(r.base); // jede Woche dieselbe gezielte Reihenfolge
-  expect(r.build).toEqual(['run', 'sun', 'mini']);
-  expect(r.spec).toEqual(['run', 'core', 'sun']);
+  expect(r.build).toEqual(['aa', 'sun', 'mini']);
+  expect(r.spec).toEqual(['aa', 'core', 'sun']);
   expect(r.taper).toEqual(['sun', 'core', 'standcore']);
   expect(r.race).toEqual(['office', 'standcore']);
   expect(r.rec0).toEqual(['office', 'sun', 'core']);
-  expect(r.before).toBe('wed'); // vor dem Block der Reihe nach
+  expect(r.before).toBe('aa'); // vor dem Block der Reihe nach – der Highlight-Plan ist mit im Wechsel
   expect(r.plainTaper).toBe(true);
-  expect(r.plainBase).not.toEqual(['run', 'wed', 'sun']);
+  expect(r.plainBase).not.toEqual(['aa', 'wed', 'sun']);
 });
 
 test('Jahreshighlight: in der spezifischen Phase halten statt steigern – Hinweis bei Kraft, im Wochenplan und im Profil', async ({ page }) => {
@@ -129,5 +129,5 @@ test('Jahreshighlight: in der spezifischen Phase halten statt steigern – Hinwe
   await expect(page.locator('#planhint')).toHaveText('Spezifische Phase vor deinem Jahreshighlight Cardiff: Kraft halten – gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern.');
   expect(await page.evaluate(() => weekSchedule(weekOf(localDay())).find(o => o.kind === 'strength' && o.d === 3).detail)).toBe('halten: gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern');
   await page.evaluate(() => { renderProfile(); showArea('profil'); document.getElementById('sect-week').open = true; });
-  await expect(page.locator('#rothint')).toHaveText('Wechselnd – Vorbereitung auf Cardiff (Spezifisch): diese Woche Mi Läufer, Fr Core, Sa Oberkörper. Grundlage Kraft aufbauen, Aufbau Läufer-Kraft zuerst, spezifisch halten, Tapering und Rennwoche ohne Beine; danach wieder der Reihe nach.');
+  await expect(page.locator('#rothint')).toHaveText('Wechselnd – Vorbereitung auf Cardiff (Spezifisch): diese Woche Mi ★ Cardiff, Fr Core, Sa Oberkörper. Grundlage Kraft aufbauen, Aufbau Läufer-Kraft zuerst, spezifisch halten, Tapering und Rennwoche ohne Beine; danach wieder der Reihe nach.');
 });
