@@ -2200,7 +2200,17 @@ const EN_TEXT = {
 "Highlight-Plan mit allen Laufmuskeln, Hip Drop, tiefe Hocke": "Highlight plan with all running muscles, hip drop, deep squat",
 "Mehr Mobility im Cooldown": "More mobility in the cool-down",
 "Alle Kraftpläne haben im Cooldown jetzt Mobility: überall 1 Minute tiefe Hocke, dazu je nach Plan 90/90-Hüftrotation, Rotation der Brustwirbelsäule oder Knie zur Wand. Die Cooldowns werden dadurch 1–2 Minuten länger.": "All strength plans now include mobility in the cool-down: 1 minute of deep squat everywhere, plus 90/90 hip rotation, upper-back rotation or knee to wall depending on the plan. The cool-downs get 1–2 minutes longer.",
-"Unter Mobility → Alltag gibt es die Einheit „Tiefe Hocke“ (10 Min.): erst Sprunggelenke und Hüfte lockern, dann in drei Stufen in die Hocke – mit Halt, mit Kugel als Gegengewicht, frei.": "Mobility → Everyday now has a “Deep squat” session (10 min): loosen ankles and hips first, then into the squat in three stages – with support, with the bell as a counterweight, free."
+"Unter Mobility → Alltag gibt es die Einheit „Tiefe Hocke“ (10 Min.): erst Sprunggelenke und Hüfte lockern, dann in drei Stufen in die Hocke – mit Halt, mit Kugel als Gegengewicht, frei.": "Mobility → Everyday now has a “Deep squat” session (10 min): loosen ankles and hips first, then into the squat in three stages – with support, with the bell as a counterweight, free.",
+"Hüft-CARs im Stand": "Standing hip CARs",
+"Aufrecht auf einem Bein stehen, Arme seitlich ausgestreckt oder eine Hand an der Wand.": "Stand tall on one leg, arms out to the sides or one hand on the wall.",
+"Das freie Knie langsam vor dem Körper über Hüfthöhe anheben.": "Slowly lift the free knee in front of you above hip height.",
+"Knie im großen Bogen nach außen öffnen, dann nach hinten führen und das Bein hinter dem Körper zurück nach unten bringen.": "Open the knee out to the side in a big arc, then take it back and bring the leg down behind you.",
+"3 langsame Kreise in die eine Richtung, 3 in die andere, dann Seite wechseln.": "3 slow circles one way, 3 the other way, then switch sides.",
+"Bewegt das Hüftgelenk aktiv durch seinen ganzen Bewegungsumfang – und trainiert nebenbei das Gleichgewicht auf dem Standbein, wie bei jedem Laufschritt.": "Moves the hip joint actively through its full range – and trains balance on the standing leg along the way, as with every running stride.",
+"Langsam und so groß wie möglich, nur das Bein kreist – Becken und Oberkörper bleiben ruhig. Wackelt es, eine Hand an die Wand.": "Slow and as big as possible, only the leg circles – pelvis and upper body stay still. If you wobble, one hand on the wall.",
+"Knie vorne hoch": "knee up in front",
+"nach außen öffnen, hinten herum": "open out, round the back",
+"Neue Übung: Hüft-CARs im Stand – auf einem Bein das Knie heben, nach außen öffnen und hinten herum zurück, das Becken bleibt ruhig. Mobilisiert die Hüfte ohne Boden und trainiert nebenbei das Gleichgewicht. Im Aufwärmen des Highlight-Plans und unter Mobility → Übungen → Hüfte.": "New exercise: standing hip CARs – on one leg lift the knee, open it out and bring it back round the back, the pelvis stays still. Mobilises the hip without getting on the floor and trains balance along the way. In the highlight plan’s warm-up and under Mobility → Exercises → Hips."
 };
 const EN_HTML = {
 "Kraft · Laufen · Mobility": "Strength · Running · Mobility",

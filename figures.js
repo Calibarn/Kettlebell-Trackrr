@@ -251,6 +251,7 @@ const CP_B = P(CP_A, { p: [101, 136], k2: [66, 154], f2: [36, 170], e2: [124, 14
 const WD_B = FIG['Wadendehnung'].b.P;
 const TR_A = { h: [46, 42], n: [44, 62], p: [46, 114], k1: [64, 150], f1: [80, 186], t1: [94, 188], k2: [62, 150], f2: [78, 187], t2: [92, 189], e1: [48, 88], w1: [54, 112], e2: [44, 88], w2: [50, 112] };
 Object.assign(FIG, {
+  'Hüft-CARs im Stand': { a: fr(P(FS, { k2: [116, 122], f2: [118, 158], e1: [72, 66], w1: [50, 70], e2: [128, 66], w2: [150, 70] })), b: fr(P(FS, { k2: [136, 118], f2: [128, 152], e1: [72, 66], w1: [50, 70], e2: [128, 66], w2: [150, 70] }), [{ arrow: 'M112 106 Q130 96 142 110' }]), la: 'Knie vorne hoch', lb: 'nach außen öffnen, hinten herum' },
   'Hüft-CARs': { a: fr(P(QP, { k1: [116, 170], f1: [80, 180] })), b: fr(P(QP, { k1: [42, 146], f1: [28, 112] }), [{ loop: [78, 156, 40, 16] }]), la: 'Knie nach vorne zur Brust', lb: 'außen herum nach hinten' },
   'Beinheben im Sitzen': { a: fr(SEAT), b: fr(P(SEAT, { k1: [118, 162], f1: [153, 149], t1: [151, 137] }), [{ arrow: 'M174 178 V152' }]), la: 'aufrecht sitzen, Beine lang', lb: 'gestrecktes Bein anheben' },
   'Beinüberheben im Sitzen': { a: fr(SEAT, [KB(140, 174)]), b: fr(P(SEAT, { k1: [114, 156], f1: [148, 136], t1: [142, 126] }), [KB(140, 174), { arrow: 'M180 172 Q176 130 158 118' }]), la: 'Kugel zwischen den Beinen', lb: 'Bein im Bogen darüber' },
