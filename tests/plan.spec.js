@@ -442,7 +442,7 @@ test('Qualität: Schwelle in Basis, Grundlage und Aufbau – jede dritte KW schn
   const q = dist => page.evaluate(d => {
     races = [{ id: 'a', name: 'A', date: '2027-05-02', dist: d, prio: 'A' }]; results = [];
     const S = seasonPlan('2027-01-04', { L0: 12, W0: 25 });
-    return S.weeks.filter(w => !w.a && !w.test && w.phase !== 'recover').map(w => [w.phase, weekKey(w), weekKey(w, true), isoWeek(w.week)]);
+    return S.weeks.filter(w => !w.a && !w.test && w.phase !== 'recover').map(w => [w.phase, weekKey(w), weekKey(w, true), weekNo(w.week)]); // fortlaufend gezählt (ab 1.15)
   }, dist);
   for (const dist of ['5k', '10k', 'hm']) {
     const weeks = await q(dist), hard = weeks.filter(([, a, b]) => /^(kürzer: )?Intervall|5-km-Tempo|× 400 m/.test(a + ' ' + b));

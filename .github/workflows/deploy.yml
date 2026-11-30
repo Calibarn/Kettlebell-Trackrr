@@ -1,9 +1,12 @@
 # Veröffentlicht die App auf GitHub Pages: main ist die App, dev die Testversion unter /dev/.
-# Läuft bei jedem Push auf main und auf Anstoß (nach grünen Tests auf dev, siehe test.yml).
+# Läuft erst nach grünen Tests auf main (ab 1.15 – vorher bei jedem Push, auch mit roten Tests) und auf Anstoß
+# (nach grünen Tests auf dev, siehe test.yml).
 name: Pages
 
 on:
-  push:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -18,6 +21,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -30,12 +30,13 @@ test('Gemeinsamer Block: Wings for Life im Mai und Pace Race im Juni bereiten si
   const shared = S.weeks.filter(x => x.with === 'p');
   expect(shared.map(x => x.week)).toEqual(['2027-03-29', '2027-04-05', '2027-04-12', '2027-04-19']);
   expect(shared.every(x => x.target === 'w')).toBe(true);
-  // gerade KW: Einheit fürs Pace Race, ungerade KW: für Wings for Life
+  // gerade Woche (fortlaufend gezählt, ab 1.15 statt Kalenderwoche): Einheit fürs Pace Race, ungerade: für Wings for Life
   const k = w => S.weeks.find(x => x.week === w).key;
-  expect(k('2027-04-05')).toMatch(/Level-Tempo.*· für Pace Race$/);
-  expect(k('2027-04-19')).toMatch(/Level-Tempo.*· für Pace Race$/);
-  expect(k('2027-03-29')).not.toContain('Pace Race');
-  expect(k('2027-03-29')).toContain('Schwelle');
+  expect(await page.evaluate(() => ['2027-03-29', '2027-04-05', '2027-04-12', '2027-04-19'].map(w => weekNo(w) % 2))).toEqual([0, 1, 0, 1]);
+  expect(k('2027-03-29')).toMatch(/Schwelle.*· für Pace Race$/); // im Aufbau des Pace Race noch Schwelle
+  expect(k('2027-04-12')).toMatch(/Level-Tempo.*· für Pace Race$/);
+  expect(k('2027-04-05')).not.toContain('Pace Race');
+  expect(k('2027-04-19')).not.toContain('Pace Race');
   // keine zusätzliche harte Einheit: es bleibt eine Qualitätseinheit pro Woche, die Erholung nach Wings for Life bleibt
   expect(['2027-05-10', '2027-05-17'].map(w => S.weeks.find(x => x.week === w).phase)).toEqual(['recover', 'recover']);
   expect(k('2027-05-10')).toContain('keine – nur locker');

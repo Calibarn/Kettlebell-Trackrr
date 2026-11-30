@@ -830,7 +830,7 @@ function renderList() {
     const inputs = runReps[sl.id].map((v, k) => `<label class="setin"><span>${sl.setLabel ? tr(sl.setLabel) : T('Satz', 'Set')} ${k + 1}</span><input type="number" inputmode="numeric" min="0" max="${/Sek\./.test(x.reps) ? 600 : 200}" step="1" data-slot="${sl.id}" data-idx="${k}" value="${esc(v)}" placeholder="${/Sek\./.test(x.reps) ? T('Sek.', 'sec') : T('Wdh.', 'reps')}"></label>`).join('');
     let lastTxt = T('Noch kein Eintrag', 'No entry yet');
     const j = last ? lastIdx(last, i) : -1;
-    if (j >= 0 && Array.isArray(last.sets) && last.sets[j]) lastTxt = `${T('Zuletzt', 'Last')} (${dateGerman(last.date)}): ${last.sets[j].map(r => r ?? '–').join(' / ')}${last.stages && last.stages[j] ? ' · ' + esc(tr(last.stages[j])) : ''} · ${esc(cfgText(last.cfg[j]))}${last.names && last.names[j] !== x.name ? ' · ' + esc(tr(last.names[j])) : ''}`;
+    if (j >= 0 && Array.isArray(last.sets) && last.sets[j]) lastTxt = `${T('Zuletzt', 'Last')} (${esc(dateGerman(last.date))}): ${esc(last.sets[j].map(r => r ?? '–').join(' / '))}${last.stages && last.stages[j] ? ' · ' + esc(tr(last.stages[j])) : ''} · ${esc(cfgText(last.cfg[j]))}${last.names && last.names[j] !== x.name ? ' · ' + esc(tr(last.names[j])) : ''}`;
     const adv = strengthHold() ? null : setsAdvice(last, i); // vor dem Rennen halten statt steigern
     const advHtml = adv ? `<div class="advice"><span>${T('↑ Alle Sätze an der Obergrenze – bereit für mehr:', '↑ All sets at the upper limit – ready for more:')} <b>${esc(adv.text)}</b></span>${adv.stage ? `<button type="button" class="btn small" data-advance="${sl.id}" data-to="${esc(adv.stage)}">${T('Übernehmen', 'Apply')}</button>` : adv.lvl ? `<button type="button" class="btn small" data-lvlup="${sl.id}" data-to="${adv.lvl}">${T('Übernehmen', 'Apply')}</button>` : ''}</div>` : '';
     const em = sl.emom ? '<div class="timedctl" style="padding:8px 0 0"><button type="button" class="btn small primary" id="emomstart">' + T('▶ EMOM starten', '▶ Start EMOM') + '</button><strong class="stepclock" id="emomclock">03:00</strong></div><p class="tiny" id="emominfo"></p>' : '';
@@ -897,7 +897,7 @@ function renderHistory() {
   const box = $('chartbox');
   if (!rows.length) { box.innerHTML = `<div class="empty">${T('Nach der ersten gespeicherten Einheit erscheint hier dein Fortschritt.', 'Your progress appears here after the first saved session.')}</div>`; return; }
   const data = rows.slice(0, 12).reverse(), max = Math.max(1, ...data.map(x => x.total)), w = 380, base = 120, l = 6, plotW = w - l * 2, plotH = base - 20, step = plotW / data.length, barW = Math.min(30, step * 0.62);
-  const bars = data.map((x, i) => { const xx = l + step * i + (step - barW) / 2, hh = Math.max(1, x.total / max * plotH), yy = base - hh, c = comparable(x); return `<rect class="bar" x="${xx}" y="${yy}" width="${barW}" height="${hh}" rx="6" opacity="${c ? 1 : 0.3}"><title>${esc(dateGerman(x.date))}: ${esc(resultText(x))}${c ? '' : ' (anderer Aufbau)'}</title></rect><text class="val" x="${xx + barW / 2}" y="${Math.max(yy - 5, 10)}" text-anchor="middle" font-size="12">${x.total}</text><text class="lbl" x="${xx + barW / 2}" y="137" text-anchor="middle" font-size="11">${x.date.slice(5).split('-').reverse().join('.')}</text>`; }).join('');
+  const bars = data.map((x, i) => { const xx = l + step * i + (step - barW) / 2, hh = Math.max(1, x.total / max * plotH), yy = base - hh, c = comparable(x); return `<rect class="bar" x="${xx}" y="${yy}" width="${barW}" height="${hh}" rx="6" opacity="${c ? 1 : 0.3}"><title>${esc(dateGerman(x.date))}: ${esc(resultText(x))}${c ? '' : T(' (anderer Aufbau)', ' (different setup)')}</title></rect><text class="val" x="${xx + barW / 2}" y="${Math.max(yy - 5, 10)}" text-anchor="middle" font-size="12">${x.total}</text><text class="lbl" x="${xx + barW / 2}" y="137" text-anchor="middle" font-size="11">${esc(x.date.slice(5).split('-').reverse().join('.'))}</text>`; }).join('');
   box.innerHTML = `<svg class="chart" viewBox="0 0 ${w} 142" role="img" aria-label="${T(`Balkendiagramm der letzten ${data.length} Einheiten`, `Bar chart of the last ${data.length} sessions`)}"><line class="axis" x1="${l}" y1="${base}" x2="${w - 4}" y2="${base}"/>${bars}</svg>`;
 }
 function renderManual() {
@@ -2003,7 +2003,10 @@ function renderPaces() {
     <p class="footer">${T(`Aus deinem Ergebnis ${esc(groupLabel(resultGroup(r)))} in ${hms(r.time)} am ${dateGerman(r.date)}, mit Riegel umgerechnet. Es zählt das neueste Ergebnis, solange es höchstens 3 % langsamer ist als dein bestes der letzten 12 Monate – so werden die Tempos mit jedem Testlauf oder Rennen aktuell, nicht aus der Zielzeit. Richtwerte – bei Hitze, Wind, Hügeln oder müden Beinen langsamer.`, `From your result ${esc(groupLabel(resultGroup(r)))} in ${hms(r.time)} on ${dateGerman(r.date)}, converted with Riegel. Your newest result counts as long as it is at most 3 % slower than your best of the last 12 months – so the paces follow every time trial or race, not the goal time. Guidelines – slower in heat, wind, hills or with tired legs.`)}</p>`)}</div>`;
 }
 // Gemeinsamer Block: in geraden Kalenderwochen gilt die Qualitätseinheit dem späteren Rennen – nur, wenn es andere Einheiten hat
-const mixFor = x => x.with && planKey(x.with) !== planKey(x.target) && !(isoWeek(x.week) % 2) ? x.with : null;
+// Wochenwechsel A/B und „jede dritte Woche“ (ab 1.15): fortlaufend gezählt statt nach Kalenderwoche – sonst kommt nach KW 53 (z. B. 2026)
+// in KW 1 dieselbe Einheit noch einmal. Gezählt ab KW 1/2026, damit 2026 alles bleibt, wie es war.
+const weekNo = w => weeksBetween('2025-12-29', w) + 1;
+const mixFor = x => x.with && planKey(x.with) !== planKey(x.target) && !(weekNo(x.week) % 2) ? x.with : null;
 // Entlastungswoche: etwa ein Drittel weniger Wiederholungen bei gleichem Tempo (5 × 1 km → 3 × 1 km), mindestens 2; Bereiche ganz (8–10 × → 5–7 ×); ohne „n ×“ null (dann nur „kürzer“)
 function fewerReps(txt) {
   const m = txt.match(/(?:(\d{1,2})–)?(\d{1,2})\s*×/); if (!m) return null;
@@ -2011,12 +2014,12 @@ function fewerReps(txt) {
   return { txt: txt.replace(m[0], `${lo && cut(lo) < k ? `${cut(lo)}–` : ''}${k} ×`), n: lo ? `${lo}–${n}` : n };
 }
 function weekKey(x, alt = false) {
-  const odd = isoWeek(x.week) % 2, mix = mixFor(x), r = mix || x.target;
+  const odd = weekNo(x.week) % 2, mix = mixFor(x), r = mix || x.target;
   const t = SEASON.key[x.phase] || SEASON.key.basis, list = t[planKey(r)] || t[r.dist] || t.all;
   // im gemeinsamen Block: ungerade KW die erste Einheit fürs aktuelle Ziel, gerade KW die erste fürs spätere Rennen
   // alt: zweite Qualität der Woche – die jeweils andere Einheit des Paars
   // jede dritte KW in Grundlage und Aufbau: schnelle Intervalle statt Schwelle (SEASON.vo2) – nur die erste Qualität, nicht im gemeinsamen Block
-  const vo2 = !mix && !alt && SEASON.vo2[x.phase] && isoWeek(x.week) % SEASON.vo2.every === 0 ? SEASON.vo2[x.phase] : null;
+  const vo2 = !mix && !alt && SEASON.vo2[x.phase] && weekNo(x.week) % SEASON.vo2.every === 0 ? SEASON.vo2[x.phase] : null;
   const txt = vo2 || (mix ? list[alt ? 1 : 0] : list[(odd ? 0 : 1) ^ (alt ? 1 : 0)]), tp = /^(Intervall|Intervals):/.test(txt) ? trainingPaces() : null;
   const less = x.cut ? fewerReps(txt) : null;
   return (x.cut ? T('kürzer: ', 'shorter: ') : '') + withPace(less ? less.txt : txt, r) + (less ? T(` – statt ${less.n} ×`, ` – instead of ${less.n} ×`) : '') + (tp ? ` (≈ ${hms(tp.interval)} /km)` : '') + (x.phase === 'recover' ? easyPace() : '') + (mix ? T(` · für ${mix.name}`, ` · for ${mix.name}`) : '');
@@ -4007,7 +4010,7 @@ function importBackup(file) {
       renderAll(); renderWaist(); renderWeight(); renderProfile(); renderRun();
       const skippedAny = entries.length - added + wl.length - addedW + rw.length - addedR + rl.length - addedL + rc.length - addedC + wg.length - addedG + rs.length - addedS > 0;
       alert(T(`${added} Trainings-, ${addedW} Bauchumfang-, ${addedR} Laufwochen- und ${addedL} Lauf-Einträge${addedC ? ` sowie ${addedC} Rennen` : ''}${addedG ? `, ${addedG} Gewichtswerte` : ''}${addedV ? `, ${addedV} VO2max-Werte` : ''}${addedS ? `, ${addedS} Laufergebnisse` : ''} importiert.${skippedAny ? ' Bereits vorhandene Einträge wurden übersprungen.' : ''}`, `Imported ${added} workout, ${addedW} waist, ${addedR} run-week and ${addedL} run entries${addedC ? ` plus ${addedC} races` : ''}${addedG ? `, ${addedG} weight values` : ''}${addedV ? `, ${addedV} VO2max values` : ''}${addedS ? `, ${addedS} run results` : ''}.${skippedAny ? ' Existing entries were skipped.' : ''}`));
-    } catch (e) { logError(e && e.message, 'Import', e && e.stack); alert('Import fehlgeschlagen: ' + e.message); }
+    } catch (e) { logError(e && e.message, 'Import', e && e.stack); alert(T('Import fehlgeschlagen: ', 'Import failed: ') + e.message); }
   };
   r.onerror = () => alert(T('Die Datei konnte nicht gelesen werden.', 'The file could not be read.'));
   r.readAsText(file);
@@ -4038,10 +4041,8 @@ function exportWaistReminder() {
   const stamp = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`;
   const until = new Date(next); until.setMinutes(until.getMinutes() + 5);
   const utc = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tagwerk//Koerpermasse//DE', 'CALSCALE:GREGORIAN', 'BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
-    'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
-    'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE',
-    'BEGIN:VEVENT', 'UID:jan-bauchumfang-montag-0800@kb-tracker.local', 'DTSTAMP:' + utc, 'DTSTART;TZID=Europe/Berlin:' + stamp(next), 'DTEND;TZID=Europe/Berlin:' + stamp(until),
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tagwerk//Koerpermasse//DE', 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT', 'UID:jan-bauchumfang-montag-0800@kb-tracker.local', 'DTSTAMP:' + utc, 'DTSTART:' + stamp(next), 'DTEND:' + stamp(until), // ab 1.15 ohne TZID: Ortszeit des Geräts, auch auf Reisen
     'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:' + T('Körpermaße messen', 'Measure body'), 'DESCRIPTION:' + T('Morgens vor dem Frühstück wiegen\\, Bauchumfang auf Nabelhöhe messen und in Tagwerk unter Profil eintragen.', 'Weigh yourself before breakfast\\, measure the waist at navel height and enter it in Tagwerk under Profile.'),
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:' + T('Körpermaße messen', 'Measure body'), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   download('koerpermasse-erinnerung.ics', lines.map(icsFold).join('\r\n') + '\r\n', 'text/calendar;charset=utf-8');

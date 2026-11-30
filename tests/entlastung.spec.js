@@ -42,8 +42,8 @@ test('Entlastungswoche: Qualität mit weniger Wiederholungen bei gleichem Tempo'
     results = [{ id: 'a', date: addDays(localDay(), -10), km: 10, time: 3000, dist: '10k' }];
     races = [{ id: 'h', name: 'HM', date: addDays(localDay(), 200), dist: 'hm', prio: 'A' }];
     // eine Woche ohne schnelle Intervalle (KW nicht durch 3 teilbar) und eine mit
-    let w = seasonPlan().weeks[0].week; while (isoWeek(w) % 3 === 0) w = addDays(w, 7);
-    let v = w; while (isoWeek(v) % 3 !== 0) v = addDays(v, 7);
+    let w = seasonPlan().weeks[0].week; while (weekNo(w) % 3 === 0) w = addDays(w, 7);
+    let v = w; while (weekNo(v) % 3 !== 0) v = addDays(v, 7);
     const x = Object.assign({}, seasonPlan().weeks[0], { week: w, phase: 'base', cut: true }), k = [weekKey(x), weekKey(x, true)].sort();
     return { k, plan: k.map(repPlan), vo2: weekKey(Object.assign({}, x, { week: v })) };
   });
