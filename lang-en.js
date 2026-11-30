@@ -2249,7 +2249,13 @@ const EN_TEXT = {
 "Robuster gegen kaputte Daten": "More robust against broken data",
 "Einträge aus Backups oder Sync werden jetzt genauer geprüft – ein kaputter Eintrag legt den Start nicht mehr lahm, sondern wird beiseitegelegt. Unlesbare Daten werden nur noch einmal kopiert statt bei jedem Start, Gewichtsdaten gehen dabei nie mehr verloren, und Einstellungen einer neueren Version bleiben erhalten.": "Entries from backups or sync are now checked more thoroughly – a broken entry no longer stops the app from starting but is set aside. Unreadable data is copied only once instead of on every start, weight data is never lost in the process, and settings from a newer version are kept.",
 "Mobility- und Kurs-Verlauf vollständig": "Complete mobility and class history",
-"Mobility-, Kurs- und Sauna-Einträge werden nach Datum sortiert und erst nach 2.000 Einträgen gekürzt – vorher fielen ältere schon nach 120 bzw. 200 still weg, ein Import konnte sogar neuere abschneiden.": "Mobility, class and sauna entries are sorted by date and only trimmed after 2,000 entries – before, older ones silently dropped after 120 or 200, and an import could even cut off newer ones."
+"Mobility-, Kurs- und Sauna-Einträge werden nach Datum sortiert und erst nach 2.000 Einträgen gekürzt – vorher fielen ältere schon nach 120 bzw. 200 still weg, ein Import konnte sogar neuere abschneiden.": "Mobility, class and sauna entries are sorted by date and only trimmed after 2,000 entries – before, older ones silently dropped after 120 or 200, and an import could even cut off newer ones.",
+"Pause nach Unterbrechung": "Pause after an interruption",
+"War die App während einer Einheit länger als 20 Sekunden im Hintergrund (Bildschirm gesperrt, Anruf) oder wurde sie beendet, läuft die Uhr nicht mehr einfach weiter. Die Einheit pausiert an der Stelle, an der du weg warst – vorher galt ein Tabata danach als komplett und wurde automatisch gespeichert.": "If the app was in the background for more than 20 seconds during a session (screen locked, a call) or was closed, the clock no longer just keeps running. The session pauses where you left off – before, a Tabata then counted as complete and was saved automatically.",
+"Neuer Tag, neue Startseite": "New day, new home screen",
+"Bleibt die App über Mitternacht offen, zeigt die Startseite beim Zurückkommen gleich den neuen Tag – vorher noch den Vortag, während Einträge schon auf den neuen Tag gingen.": "If the app stays open past midnight, the home screen shows the new day as soon as you come back – before it still showed the previous day while entries already went to the new one.",
+"Zwei Tabs": "Two tabs",
+"Ein zweiter, untätiger Tab löscht beim Schließen nicht mehr die laufende Einheit des ersten.": "A second, idle tab no longer deletes the running session of the first one when it is closed."
 };
 const EN_HTML = {
 "Kraft · Laufen · Mobility": "Strength · Running · Mobility",

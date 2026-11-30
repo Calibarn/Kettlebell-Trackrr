@@ -427,14 +427,23 @@ function resetState() { tabataDone = 0; tbBlock = -1; phase = 0; elapsed = 0; ru
 runReps = emptyReps(plan);
 
 // Laufende Einheit sichern, damit ein Neuladen oder Schließen der App nichts verliert
+// Je Tab eine Kennung (ab 1.15): Ein zweiter, untätiger Tab löscht beim Schließen nicht mehr die laufende Einheit des ersten
+const TAB_ID = uid(); let sessionTab = null; // sessionTab: Einheit, die dieser Tab beim Laden übernommen hat
 function persistSession() {
-  if (!sessionActive()) { try { localStorage.removeItem(KEYS.session); } catch (e) { } return; }
-  store(KEYS.session, { plan, phase, elapsed, running, startedAt, completions, timed, emom, rest, runReps, tabataDone, at: Date.now() });
+  if (!sessionActive()) { try { const cur = load(KEYS.session, null); if (sessionSaved || !isObj(cur) || !cur.tab || cur.tab === TAB_ID || cur.tab === sessionTab) localStorage.removeItem(KEYS.session); } catch (e) { } return; }
+  store(KEYS.session, { plan, phase, elapsed, running, startedAt, completions, timed, emom, rest, runReps, tabataDone, tab: TAB_ID, at: Date.now() });
 }
+/* Unterbrechung (ab 1.15): War die App länger als 20 Sek. im Hintergrund (Bildschirm gesperrt, Anruf, App-Wechsel) oder wurde sie beendet,
+   läuft die Uhr nicht einfach weiter – sonst galten Tabata/EMOM danach als „komplett“ und wurden automatisch gespeichert. Die Einheit
+   pausiert an der Stelle, an der du weg warst; „▶ Weiter“ setzt fort. */
+const AWAY_MAX = 20e3;
+let awayAt = null;
 function restoreSession() {
   const s = load(KEYS.session, null);
   if (!isObj(s) || !PLANS[s.plan] || Date.now() - Number(s.at || 0) > 6 * 3600e3) return false;
-  plan = s.plan; phase = [0, 1, 2].includes(s.phase) ? s.phase : 0; elapsed = Number(s.elapsed) || 0; running = !!s.running; startedAt = Number(s.startedAt) || Date.now();
+  plan = s.plan; phase = [0, 1, 2].includes(s.phase) ? s.phase : 0; elapsed = Number(s.elapsed) || 0; running = !!s.running; startedAt = Number(s.startedAt) || Date.now(); sessionTab = s.tab || null;
+  // beendet und später wieder geöffnet: an der Stelle des letzten Speicherns pausieren statt die Zwischenzeit mitzuzählen
+  if (running && Date.now() - Number(s.at || 0) > AWAY_MAX) { elapsed = Math.max(0, elapsed + (Number(s.at) - startedAt) / 1000); running = false; startedAt = Date.now(); }
   completions = Number.isInteger(s.completions) ? s.completions : 0; timed = isObj(s.timed) ? s.timed : null; emom = isObj(s.emom) ? s.emom : null; rest = isObj(s.rest) && s.rest.secs > 0 ? s.rest : null;
   tabataDone = Number.isInteger(s.tabataDone) ? s.tabataDone : 0;
   runReps = emptyReps(plan);
@@ -4577,7 +4586,19 @@ $('guide-foot').addEventListener('click', e => {
 });
 guide.addEventListener('click', e => { if (e.target === guide) { const r = guide.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) guide.close(); } });
 guide.addEventListener('close', () => { if (guideOrigin && document.contains(guideOrigin)) guideOrigin.focus(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); routineTick(); if (running || (rt && rt.running)) keepAwake(true); renderWeek(); } else persistSession(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { awayAt = running ? { wall: Date.now(), sec: secNow() } : null; persistSession(); return; }
+  if (awayAt && running && Date.now() - awayAt.wall > AWAY_MAX && !sessionSaved) {
+    elapsed = awayAt.sec; running = false; startedAt = Date.now(); awayAt = null; keepAwake(false); persistSession(); renderAll();
+    toast(T('Pausiert, während die App im Hintergrund war – ▶ Weiter, wenn du weitermachst.', 'Paused while the app was in the background – ▶ Resume when you continue.'));
+  }
+  awayAt = null; tick(); routineTick(); if (running || (rt && rt.running)) keepAwake(true); renderWeek(); checkDay();
+});
+// Tageswechsel (ab 1.15): Bleibt die App über Mitternacht offen, zeigt die Startseite sonst weiter den Vortag
+let renderedDay = localDay();
+function checkDay() { const d = localDay(); if (d === renderedDay) return; renderedDay = d; renderAll(); if (area === 'laufen') renderRun(); if (area === 'mobility') renderMobility(); }
+setInterval(checkDay, 30e3);
+window.addEventListener('focus', checkDay); window.addEventListener('pageshow', checkDay);
 window.addEventListener('pagehide', persistSession);
 
 // nach zwei Ziffern ins nächste Zeitfeld springen
