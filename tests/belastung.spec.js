@@ -155,3 +155,26 @@ test.describe('mit Startseite', () => {
     expect(await page.evaluate(() => runView.tab)).toBe('woche');
   });
 });
+
+test('Prognose: Exponent je Distanz, aktuelles langes Ergebnis zählt; Longrun höchstens halbe Woche; fester Beinplan im Tapering ohne Beine', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    results = [{ id: 'a', date: addDays(localDay(), -20), km: 10, time: 3212, dist: '10k' }, { id: 'b', date: addDays(localDay(), -60), km: 21.0975, time: 7337, dist: 'hm' }]; persistResults();
+    const hm = { id: 'x', name: 'X', date: addDays(localDay(), 90), dist: 'hm', prio: 'A', goal: null, km: null };
+    const out = { exp: [riegelExp(5), riegelExp(10), Math.round(riegelExp(21.0975) * 100) / 100, Math.round(riegelExp(42.195) * 100) / 100], fromTen: Math.round(riegel(3212, 10, 21.0975)), pred: Math.round(racePred(hm)[0]) };
+    races = [{ id: 'm', name: 'M', date: '2027-06-06', dist: 'marathon', prio: 'A', goal: null }]; persistRaces();
+    const S = seasonPlan('2026-11-30', { L0: 12, W0: 30 }); out.share = Math.max(...S.weeks.filter(x => !x.a && !x.cut && x.phase !== 'taper' && x.long && x.km).map(x => x.long / x.km)); // Aufbauwochen; Entlastung kürzt Woche und Longrun anteilig
+    return out;
+  });
+  expect(r.exp).toEqual([1.06, 1.06, 1.09, 1.13]);
+  expect(r.fromTen).toBe(7247); // 53:32 → 2:00:47
+  expect(r.pred).toBe(7337);    // das echte HM-Ergebnis (2:02:17) ist langsamer → zählt
+  expect(r.share).toBeLessThanOrEqual(0.5 + 1e-9);
+  // fester Läufer-Plan in der Rennwoche: Plan ohne Beine
+  const pk = await page.evaluate(() => {
+    const wd = new Date(localDay() + 'T12:00:00').getDay();
+    races = [{ id: 'h', name: 'H', date: addDays(localDay(), 3), dist: 'hm', prio: 'A', goal: null }]; persistRaces();
+    Object.assign(profile.week, { runner: 'runner', strength: [wd], strengthPlan: { [wd]: 'run' } }); persistProfile(); phaseMemo = { key: '', S: null };
+    return [dayPlan(wd, localDay()), NO_LEGS.includes(dayPlan(wd, localDay()))];
+  });
+  expect(pk[1]).toBe(true);
+});

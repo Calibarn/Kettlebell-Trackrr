@@ -41,10 +41,10 @@ test('Wings for Life: Ziel in km, Catcher-Car-Zeit und Mindest-Pace, Form, Plan 
   await page.fill('#racekm', '20');
   await expect(page.locator('#racefmtinfo')).toContainText('bei km 20 nach 1:50:38');
   await expect(page.locator('#racefmtinfo')).toContainText('mindestens 5:32 /km');
-  // 10 km in 55:00 → Riegel-Prognose und Catcher Car treffen sich bei etwa 18,3 km
-  await expect(page.locator('#racefmtinfo')).toContainText('reicht für etwa 18 km');
-  expect(await page.evaluate(() => formReach('wfl').km)).toBeGreaterThan(18);
-  expect(await page.evaluate(() => formReach('wfl').km)).toBeLessThan(18.5);
+  // 10 km in 55:00 → Riegel-Prognose (ab 1.15 mit Exponent je Distanz) und Catcher Car treffen sich bei etwa 17,5 km
+  await expect(page.locator('#racefmtinfo')).toContainText('reicht für etwa 17,5 km');
+  expect(await page.evaluate(() => formReach('wfl').km)).toBeGreaterThan(17.2);
+  expect(await page.evaluate(() => formReach('wfl').km)).toBeLessThan(17.8);
 
   await page.fill('#racekm', '0');
   await page.click('#racesave');

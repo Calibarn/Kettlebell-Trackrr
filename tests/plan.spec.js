@@ -159,17 +159,17 @@ test('Renntempo-Rechner: Pace und Zwischenzeiten', async ({ page }) => {
 
 test('Zielzeit bestimmt Ziel-Longrun und Wochenspitze, Tempo steht bei den Tempo-Einheiten', async ({ page }) => {
   const pk = (r) => page.evaluate(x => peaks(x), r);
-  expect(await pk({ dist: 'marathon', goal: 3 * 3600 + 50 * 60 })).toEqual({ long: 32, week: 62, fromGoal: true });
-  expect(await pk({ dist: 'marathon', goal: 4 * 3600 + 15 * 60 })).toEqual({ long: 30, week: 55, fromGoal: true });
-  expect(await pk({ dist: 'marathon', goal: 5 * 3600 })).toEqual({ long: 28, week: 45, fromGoal: true });
+  expect(await pk({ dist: 'marathon', goal: 3 * 3600 + 50 * 60 })).toEqual({ long: 32, week: 64, fromGoal: true }); // Wochen-km mindestens doppelter Longrun (ab 1.15)
+  expect(await pk({ dist: 'marathon', goal: 4 * 3600 + 15 * 60 })).toEqual({ long: 30, week: 60, fromGoal: true });
+  expect(await pk({ dist: 'marathon', goal: 5 * 3600 })).toEqual({ long: 28, week: 56, fromGoal: true });
   expect(await pk({ dist: 'hm', goal: 6000 })).toEqual({ long: 22, week: 60, fromGoal: true });
   expect(await pk({ dist: '10k', goal: null })).toEqual({ long: 16, week: 35, fromGoal: false });
 
   // schnelleres Ziel → höhere Spitzen im Plan
   const peakOf = goal => page.evaluate(g => { races = [{ id: 'm', name: 'M', date: '2027-10-03', dist: 'marathon', prio: 'A', goal: g }]; const S = seasonPlan('2026-11-04', { L0: 15, W0: 30 }); return [Math.max(...S.weeks.map(x => x.long || 0)), Math.max(...S.weeks.filter(x => !x.a).map(x => x.km || 0))]; }, goal); // Rennwoche zählt das Rennen mit
   const [slow, fast] = [await peakOf(5 * 3600), await peakOf(3 * 3600 + 50 * 60)];
-  expect(slow[0]).toBeCloseTo(28, 5); expect(slow[1]).toBeCloseTo(45, 5);
-  expect(fast[0]).toBeCloseTo(32, 5); expect(fast[1]).toBeCloseTo(62, 5);
+  expect(slow[0]).toBeCloseTo(28, 5); expect(slow[1]).toBeCloseTo(56, 5);
+  expect(fast[0]).toBeCloseTo(32, 5); expect(fast[1]).toBeCloseTo(64, 5);
 
   const notes = await page.evaluate(() => {
     races = [{ id: 'h', name: 'HM', date: '2027-03-07', dist: 'hm', prio: 'A', goal: 7140 }];
@@ -326,8 +326,8 @@ test('Bestzeiten: Ergebnisse je Distanz, neue Bestzeit erkennen, Verlauf, Progno
   await expect(page.locator('#bestchart circle.other')).toHaveCount(1);
   await expect(page.locator('#bestlist .row').first()).toContainText('55:05 🏆');
   await expect(page.locator('#bestpred')).toContainText('Halbmarathon');
-  expect(await page.evaluate(() => Math.round(riegel(3305, 10, 21.0975)))).toBe(7292);
-  await expect(page.locator('#bestpred')).toContainText('Halbmarathon2:01:32');
+  expect(await page.evaluate(() => Math.round(riegel(3305, 10, 21.0975)))).toBe(7457); // Exponent 1,09 für den Halbmarathon (ab 1.15)
+  await expect(page.locator('#bestpred')).toContainText('Halbmarathon2:04:17');
 
   // aus Rennen übernehmen: eigene Distanz 20 km
   await page.selectOption('#bestfrom', 'past');
@@ -383,11 +383,11 @@ test('Trainingstempos: aus der besten Leistung der letzten 12 Monate, im Plan be
   await openSect(page, 'sect-paces');
   const rows = await page.locator('#planpaces .row').allInnerTexts();
   expect(rows.map(r => r.replace(/\s+/g, ' '))).toEqual([
-    expect.stringContaining('6:00–6:30 /km'), expect.stringContaining('5:27 /km'), expect.stringContaining('5:05–5:15 /km'), expect.stringContaining('≈ 4:48 /km')]);
+    expect.stringContaining('6:00–6:30 /km'), expect.stringContaining('6:02 /km'), expect.stringContaining('5:10–5:20 /km'), expect.stringContaining('≈ 4:48 /km')]);
   await expect(page.locator('#runcontent')).toContainText('10 km in 50:00');
   // Laufgruppe bekommt den lockeren Bereich, ohne Zielzeit wird das Renntempo aus der Bestzeit hochgerechnet
   await expect(page.locator('#planschedule .sched-group')).toContainText('6:00–6:30 /km');
-  expect(await page.evaluate(() => [hms(racePace(races[0])), withPace('3 × 10 Min. Schwelle', races[0])])).toEqual(['5:14', '3 × 10 Min. Schwelle (5:05–5:15 /km)']);
+  expect(await page.evaluate(() => [hms(racePace(races[0])), withPace('3 × 10 Min. Schwelle', races[0])])).toEqual(['5:21', '3 × 10 Min. Schwelle (5:10–5:20 /km)']);
 });
 
 test('Aktuelle Form statt Zielzeit, Testläufe alle 8 Wochen ohne Ergebnis', async ({ page }) => {
@@ -408,7 +408,7 @@ test('Aktuelle Form statt Zielzeit, Testläufe alle 8 Wochen ohne Ergebnis', asy
     persistResults(); renderRun();
     return [a, b, hms(racePace(races[0]))];
   });
-  expect(ref).toEqual(['b', 'n', '5:07']);
+  expect(ref).toEqual(['b', 'n', '5:14']);
   // Testläufe: frühestens 8 Wochen nach dem letzten Ergebnis, dann wieder 8 Wochen später, nie in Tapering oder Rennwoche
   const tests = await page.evaluate(() => { const S = seasonPlan(); return { weeks: S.weeks.filter(x => x.test).map(x => [x.week, x.phase]), first: weekStart(addDays(results[1].date, 56)) }; });
   expect(tests.weeks.length).toBeGreaterThan(0);
@@ -556,9 +556,9 @@ test('Rennplan: ab Beginn des Taperings auf der Startseite – Abschnitte mit Te
   await expect(c).toContainText('Es fällt ins Tapering vor Mein HM');
   await expect(c.locator('.rpsegs li')).toHaveText([/km 0–10\s*6:30–7:00 \/km · Puls ≤ 146/]);
   // Ziel schneller als die Form → Plan auf die Prognose; ruhiger Start, Mitte gleicht aus, Schluss frei
-  await expect(h).toContainText('Plan auf 2:01:21 · Ø 5:45 /km');
+  await expect(h).toContainText('Plan auf 2:04:06 · Ø 5:53 /km'); // Exponent 1,09 (ab 1.15)
   await expect(h).toContainText('Ziel 1:59:59 gibt deine Form noch nicht her');
-  await expect(h.locator('.rpsegs li')).toHaveText([/km 0–5\s*5:50–6:00 \/km · Puls ≤ 162/, /km 5–15\s*5:37–5:47 \/km · Puls ≤ 168/, /km 15–18\s*5:37–5:47 \/km · Puls ≤ 172/, /km 18–21,1\s*schneller als 5:47 \/km/]);
+  await expect(h.locator('.rpsegs li')).toHaveText([/km 0–5\s*5:58–6:08 \/km · Puls ≤ 162/, /km 5–15\s*5:45–5:55 \/km · Puls ≤ 168/, /km 15–18\s*5:45–5:55 \/km · Puls ≤ 172/, /km 18–21,1\s*schneller als 5:55 \/km/]);
   // wie der Plan auf die Uhr kommt, steht unter Mehr → Apple Watch (ab 1.10); der Verweis führt dorthin
   await expect(card.locator('.rpwatch')).toContainText('Der Puls ist die Bremse');
   await card.locator('.rpwatch [data-watchhelp]').click();
@@ -576,5 +576,5 @@ test('Rennplan: ab Beginn des Taperings auf der Startseite – Abschnitte mit Te
     return out;
   });
   expect(x.diff).toBeLessThan(30);
-  expect(x).toMatchObject({ from: true, mGoal: '4:20:00', mKm: [0, 5, 30, 37], mHr: [153, 159, 166, null], pace: null, noHr: true });
+  expect(x).toMatchObject({ from: true, mGoal: '4:39:50', mKm: [0, 5, 30, 37], mHr: [153, 159, 166, null], pace: null, noHr: true });
 });

@@ -497,18 +497,20 @@ const SEASON = {
       taper: [{ wk: 0.5 }], recover: [{ wk: 0.7, long: 0.7 }] },
     hm: { label: 'Halbmarathon', km: 21.0975, phases: { base: 4, build: 4, spec: 3, taper: 2 }, minWeeks: 8, longPeak: 20, weekPeak: 45,
       taper: [{ wk: 0.7, long: 0.7 }, { wk: 0.4 }], recover: [{ wk: 0.5, long: 0.4 }, { wk: 0.75, long: 0.65 }] },
-    marathon: { label: 'Marathon', km: 42.195, phases: { base: 6, build: 6, spec: 4, taper: 3 }, minWeeks: 12, longPeak: 30, weekPeak: 55,
+    marathon: { label: 'Marathon', km: 42.195, phases: { base: 6, build: 6, spec: 4, taper: 3 }, minWeeks: 12, longPeak: 30, weekPeak: 60,
       taper: [{ wk: 0.75, long: 0.7 }, { wk: 0.6, long: 0.5 }, { wk: 0.4 }], recover: [{ wk: 0.3, long: 0 }, { wk: 0.5, long: 0.4 }, { wk: 0.7, long: 0.6 }] }
   },
   // Spitzenwerte nach Zielzeit (upTo in Sekunden, von schnell nach langsam). Ohne Zielzeit gelten longPeak/weekPeak oben.
   levels: {
     '5k': [{ upTo: 1260, long: 15, week: 45 }, { upTo: 1500, long: 14, week: 35 }, { upTo: 1800, long: 12, week: 28 }, { upTo: Infinity, long: 10, week: 20 }],
     '10k': [{ upTo: 2520, long: 18, week: 50 }, { upTo: 3000, long: 16, week: 40 }, { upTo: 3600, long: 14, week: 32 }, { upTo: Infinity, long: 12, week: 25 }],
-    hm: [{ upTo: 6000, long: 22, week: 60 }, { upTo: 6900, long: 21, week: 52 }, { upTo: 8100, long: 20, week: 45 }, { upTo: Infinity, long: 18, week: 35 }],
-    marathon: [{ upTo: 12600, long: 32, week: 70 }, { upTo: 14400, long: 32, week: 62 }, { upTo: 17100, long: 30, week: 55 }, { upTo: Infinity, long: 28, week: 45 }]
+    hm: [{ upTo: 6000, long: 22, week: 60 }, { upTo: 6900, long: 21, week: 52 }, { upTo: 8100, long: 20, week: 45 }, { upTo: Infinity, long: 18, week: 36 }],
+    marathon: [{ upTo: 12600, long: 32, week: 70 }, { upTo: 14400, long: 32, week: 64 }, { upTo: 17100, long: 30, week: 60 }, { upTo: Infinity, long: 28, week: 56 }]
   },
   // Obergrenze je Phase als Anteil der Spitzenwerte; Basis = zwischen den Blöcken bzw. vor dem ersten
   cap: { basis: 0.6, base: 0.7, build: 0.85, spec: 1 },
+  // Longrun höchstens halb so lang wie die Woche (ab 1.15; Einsteigerpläne für den Marathon liegen bei etwa 50 %)
+  longShare: 0.5,
   grow: 0.1, cutLong: 0.8, cutWeek: 0.75, cutEvery: 3, cutShare: 0.8, cutDone: 0.9, cutReps: 0.65,
   phase: {
     basis: ['Basis', 'Locker laufen und das Niveau halten. Der nächste Block startet später.'],
@@ -592,11 +594,11 @@ const SEASON_GUIDE = [
   { title: 'Zeiten & Prognosen', sub: 'so rechnet die App', items: [
     'Pace = Zeit ÷ Distanz. Beispiel: Halbmarathon in 1:59:00 → 7.140 s ÷ 21,0975 km = 338 s = 5:38 /km. km/h = Distanz ÷ Stunden.',
     'Zwischenzeiten = Pace × Kilometer, also gleichmäßiges Tempo ohne Zuschläge. „Erste 2–3 km“ ist die Pace plus 7 Sekunden als ruhiger Start.',
-    'Prognose für andere Distanzen (Riegel-Formel): Zeit₂ = Zeit₁ × (Distanz₂ ÷ Distanz₁)^1,06. Beispiel: 10 km in 55:05 → Halbmarathon 55:05 × 2,10975^1,06 ≈ 2:01:32, Marathon ≈ 4:13:24, 5 km ≈ 26:25.',
-    'Der Exponent 1,06 bildet ab, dass man auf längeren Strecken langsamer wird. Die Formel stammt aus Daten gut trainierter Läufer: Für den Marathon ist sie bei weniger als etwa 50 km pro Woche meist zu optimistisch – eher 5–10 % Puffer einplanen. Am verlässlichsten ist eine Prognose aus einer Bestzeit über eine ähnliche Distanz.',
+    'Prognose für andere Distanzen (Riegel-Formel): Zeit₂ = Zeit₁ × (Distanz₂ ÷ Distanz₁)^e, mit e = 1,06 bis 10 km, 1,09 für den Halbmarathon und 1,13 für den Marathon. Beispiel: 10 km in 55:05 → Halbmarathon 55:05 × 2,10975^1,09 ≈ 2:04:17, Marathon ≈ 4:40:16, 5 km ≈ 26:25.',
+    'Der Exponent bildet ab, dass man auf längeren Strecken langsamer wird. Das ursprüngliche 1,06 stammt aus Daten gut trainierter Läufer und ist für Hobbyläufer auf langen Strecken zu optimistisch (Vickers & Vertosick 2016) – deshalb steigt er hier mit der Distanz. Gibt es ein aktuelles Ergebnis ab 15 km (letzte 120 Tage), zählt für Halbmarathon und Marathon die langsamere der beiden Prognosen. Beim ersten Marathon trotzdem etwas Puffer einplanen.',
     'Eigene Distanz (z. B. 20 km): Für Plan und Trainingsstufe zählt die nächstliegende Kategorie (bis 7,5 km → 5 km, bis 15 km → 10 km, bis 30 km → Halbmarathon, darüber Marathon). Die Zielzeit wird dafür per Riegel auf diese Distanz umgerechnet; Pace und Zwischenzeiten rechnet die App mit den echten km.',
     'Renntempo in den Einheiten („im HM-Tempo“) kommt aus deiner aktuellen Form, nicht aus der Zielzeit – nur solange noch kein Ergebnis eingetragen ist, aus der Zielzeit.',
-    'Trainingstempos (Laufen → Woche): Grundlage ist dein neuestes Ergebnis, solange es höchstens 3 % langsamer ist als dein bestes der letzten 12 Monate (sonst das beste), per Riegel auf 10 km umgerechnet. Locker = 10-km-Pace + 60–90 s/km, Schwelle = Renntempo für 15 km bis Halbmarathon (etwa eine Stunde haltbar), Intervall ≈ 5-km-Renntempo, Marathontempo per Riegel. Beispiel 10 km in 50:00: locker 6:00–6:30, Schwelle 5:05–5:15, Intervall 4:48, Marathon 5:27 /km.',
+    'Trainingstempos (Laufen → Woche): Grundlage ist dein neuestes Ergebnis, solange es höchstens 3 % langsamer ist als dein bestes der letzten 12 Monate (sonst das beste), per Riegel auf 10 km umgerechnet. Locker = 10-km-Pace + 60–90 s/km, Schwelle = Renntempo für 15 km bis Halbmarathon (etwa eine Stunde haltbar), Intervall ≈ 5-km-Renntempo, Marathontempo per Riegel. Beispiel 10 km in 50:00: locker 6:00–6:30, Schwelle 5:10–5:20, Intervall 4:48, Marathon 6:02 /km.',
     'Fortschritt kommt über Testläufe: Ist dein letztes Ergebnis oder Rennen 8 Wochen her, macht der Plan in der nächsten passenden Woche (Basis, Grundlage oder Aufbau) die Qualitätseinheit zum 5-km-Testlauf. Ergebnis unter Bestzeiten eintragen – B- und C-Rennen zählen genauso.',
     'Einen Testlauf gibt es erst, wenn 5 km machbar sind: in der laufenden Woche, wenn dein längster Lauf der letzten 30 Tage mindestens 5 km war, später, wenn der geplante Longrun der Woche so lang ist. Im Lauf-Einstieg nie.',
     'Die Tempos sind Richtwerte. Bei Hitze, Wind, Hügeln oder müden Beinen gilt das Gefühl bzw. die Herzfrequenz-Zone, nicht die Uhr.',
@@ -605,7 +607,7 @@ const SEASON_GUIDE = [
   { title: 'Wings for Life & Pace Race', sub: 'Rennen ohne feste Distanz', items: [
     'Wings for Life World Run: Es gibt keine Ziellinie. 30 Minuten nach dem Start fährt das Catcher Car los, mit 14 km/h, und wird alle 30 Minuten schneller: 15, 16, 17, 18, dann 22, 26, 30 und ab 4:30 h 34 km/h. Es ist bei km 7 nach 1:00 h, km 14,5 nach 1:30, km 22,5 nach 2:00, km 31 nach 2:30, km 40 nach 3:00, km 51 nach 3:30, km 64 nach 4:00 und km 79 nach 4:30 h.',
     'Ziel in km eintragen: Die App rechnet, wann das Catcher Car diesen Kilometer erreicht – das ist deine Zielzeit, daraus die Pace, die du im Schnitt mindestens laufen musst. Beispiel 10 km: 7 km bis 1:00 h, die letzten 3 km mit 15 km/h dauern 12 Min. → 1:12:00 = 7:12 /km. Beispiel 20 km: 1:50:38 = 5:32 /km. Gleichmäßig laufen – das Auto wird erst spät richtig schnell.',
-    'Wie weit deine Form reicht: die Strecke, auf der deine Riegel-Prognose genau so lang dauert wie das Catcher Car bis dorthin. Beispiel 10 km in 55:00 → etwa 18 km. Über Marathonlänge eher zu optimistisch.',
+    'Wie weit deine Form reicht: die Strecke, auf der deine Riegel-Prognose genau so lang dauert wie das Catcher Car bis dorthin. Beispiel 10 km in 55:00 → etwa 17,5 km. Über Marathonlänge eher zu optimistisch.',
     'Pace Race: Runden über 1.000 m, jede mit Zeitlimit – Level 1 8:00 Min., Level 2 7:00, Level 3 6:30, Level 4 6:15, Level 5 6:00, danach jede Runde 10 Sek. schneller bis Level 28 mit 2:10. Die nächste Runde startet 60 Sek. nach dem Zeitlimit: Wer schneller läuft, hat mehr Pause. Dein Level ist die Zahl der geschafften Runden.',
     'Ziel-Level eintragen: Level 12 heißt 12 km und die 12. Runde in höchstens 4:50 – das ist dein Level-Tempo. Alle 12 Runden mit Pausen dauern etwa 1:22 h. Geplant wird wie für eine eigene Distanz mit so vielen km; Qualität und Longrun bekommen im Aufbau, in der spezifischen Phase und im Tapering 1-km-Wiederholungen mit 60 Sek. Stehpause bis ins Level-Tempo. Wie beim Renntempo zählt deine Form: Ist das Level-Tempo schneller als dein aktuelles 5-km-Tempo, nimmt der Plan erst mal das 5-km-Tempo.',
     'Welches Level deine Form hergibt, schätzt die App grob: das letzte Level, dessen Zeitlimit nicht schneller ist als dein 5-km-Renntempo – nach vielen Runden ist selten mehr drin. Beispiel 10 km in 55:00 → 5-km-Tempo 5:17 → etwa Level 9. Ein Pace-Race-Ergebnis gehört wegen der Pausen nicht unter Bestzeiten – es würde die Trainingstempos verfälschen.'
@@ -1015,7 +1017,10 @@ const CHANGELOG = [
     ['Mobility- und Kurs-Verlauf vollständig', 'Mobility-, Kurs- und Sauna-Einträge werden nach Datum sortiert und erst nach 2.000 Einträgen gekürzt – vorher fielen ältere schon nach 120 bzw. 200 still weg, ein Import konnte sogar neuere abschneiden.', 'bug'],
     ['Pause nach Unterbrechung', 'War die App während einer Einheit länger als 20 Sekunden im Hintergrund (Bildschirm gesperrt, Anruf) oder wurde sie beendet, läuft die Uhr nicht mehr einfach weiter. Die Einheit pausiert an der Stelle, an der du weg warst – vorher galt ein Tabata danach als komplett und wurde automatisch gespeichert.', 'bug'],
     ['Neuer Tag, neue Startseite', 'Bleibt die App über Mitternacht offen, zeigt die Startseite beim Zurückkommen gleich den neuen Tag – vorher noch den Vortag, während Einträge schon auf den neuen Tag gingen.', 'bug'],
-    ['Zwei Tabs', 'Ein zweiter, untätiger Tab löscht beim Schließen nicht mehr die laufende Einheit des ersten.', 'bug']
+    ['Zwei Tabs', 'Ein zweiter, untätiger Tab löscht beim Schließen nicht mehr die laufende Einheit des ersten.', 'bug'],
+    ['Realistischere Prognosen für lange Rennen', 'Halbmarathon- und Marathon-Prognosen rechnen jetzt mit einem Exponenten je Distanz (1,06 bis 10 km, 1,09 Halbmarathon, 1,13 Marathon) statt überall 1,06 – das war für Hobbyläufer zu schnell. Gibt es ein aktuelles Ergebnis ab 15 km, zählt die langsamere Prognose. Renntempo, Marathontempo und Rennplan werden dadurch etwas ruhiger.', 'ux'],
+    ['Longrun höchstens die Hälfte der Woche', 'Der Longrun wächst im Plan nicht mehr über die Hälfte der Wochen-km hinaus (unter 8 km darf er trotzdem wachsen) – vorher lag er im Marathon-Plan bei 55 %. Die Spitzenwochen für den Marathon sind dafür etwas höher.', 'ux'],
+    ['Hinweise passend zum Plan', 'Die Entlastungswoche sagt jetzt je Plan, was zu tun ist: bei Sätzen einer weniger, beim Zirkel nach zwei Dritteln der Zeit aufhören, bei Tabata und EMOM eine Runde weniger. In Tapering, Rennwoche und erster Erholungswoche wird auch ein fester Beinplan durch einen Plan ohne Beine ersetzt – so wie es der Hinweis sagt.', 'bug']
   ] },
   { id: '2026-11-29', date: '2026-11-29', version: '1.14', title: 'Jahreshighlight mit eigenem Kraftplan, Schlüssel-Longruns', items: [
     ['Jahreshighlight (AA)', 'Bei den Rennen gibt es jetzt AA – Jahreshighlight: dein wichtigstes Rennen des Jahres. Davon gibt es nur eines je Jahr – wählst du ein zweites, wird das alte zu A. Andere A-Rennen in seinem Block plant die App dort wie B-Rennen mit: Das Highlight gewinnt, so wie A gegen B.', 'neu'],

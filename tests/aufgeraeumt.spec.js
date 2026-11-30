@@ -83,8 +83,8 @@ test('Struktur: Wochenübersicht bei Kraft, Hinweise in der Anleitung, Rechenweg
   await expect(page.locator('#fold-settings summary')).toContainText('Übungen & Varianten');
   await page.evaluate(() => { results = [{ id: 'x', date: '2026-06-01', km: 10, time: 3305, dist: '10k' }]; persistResults(); showArea('laufen'); runView.tab = 'rennen'; renderRun(); document.getElementById('sect-bests').open = true; });
   await page.evaluate(() => { document.querySelector('#bestcalc').open = true; });
-  await expect(page.locator('#bestcalc')).toContainText('≈ 2:01:32');
-  await expect(page.locator('#bestcalc')).toContainText('≈ 4:13:24');
+  await expect(page.locator('#bestcalc')).toContainText('≈ 2:04:17');
+  await expect(page.locator('#bestcalc')).toContainText('≈ 4:40:16');
 });
 
 test('Neu eingerichtet: Laufen startet auf „Woche“, Körpermaße ist zugeklappt', async ({ page }) => {

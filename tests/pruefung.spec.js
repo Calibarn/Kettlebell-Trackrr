@@ -113,11 +113,11 @@ test('Entlastungswoche: auch Bereiche werden ganz gekürzt', async ({ page }) =>
 for (const [locale, w] of [
   ['de-DE', { mp: ['Aufwärmen: Strecke 3 km', 'Training: Strecke 8 km, Ziel Tempo 5:25–5:35 /km', 'Cool-down: Offen'], rest: '· Erholung Offen', warm: 'Aufwärmen: Offen – mit Doppeltippen weiter',
     end: ['Training: Strecke 13 km, Ziel Herzfrequenz Zone 2', 'Training: Strecke 5 km, Ziel Tempo 5:15–5:25 /km'], fast: 'Training: Strecke 18 km, ohne Ziel – schneller Teil laut Plan', easy: 'Training: Strecke 18 km, Ziel Herzfrequenz Zone 2',
-    ten: ['Training: Offen, Ziel Herzfrequenz Zone 2 – 10 Min. vor Schluss doppeltippen', 'Training: Zeit 10:00 Min., ohne Ziel – zügig'], tenPace: ['Training: Strecke 16 km, Ziel Herzfrequenz Zone 2', 'Training: Zeit 10:00 Min., ohne Ziel – zügig'],
+    ten: ['Training: Offen, Ziel Herzfrequenz Zone 2 – 10 Min. vor Schluss doppeltippen', 'Training: Zeit 10:00 Min., ohne Ziel – zügig'], tenPace: ['Training: Strecke 16,5 km, Ziel Herzfrequenz Zone 2', 'Training: Zeit 10:00 Min., ohne Ziel – zügig'],
     probe: '8 × wiederholen (Plan 8–10): Training Strecke 1 km, ohne Ziel (nur die letzten 3: 4:45–4:55 /km) · Erholung Zeit 1:00 Min.' }],
   ['en-US', { mp: ['Warm-up: distance 3 km', 'Work: distance 8 km, target pace 5:25–5:35 /km', 'Cooldown: open'], rest: '· recovery open', warm: 'Warm-up: Open – double-tap to move on',
     end: ['Work: distance 13 km, target heart rate Zone 2', 'Work: distance 5 km, target pace 5:15–5:25 /km'], fast: 'Work: distance 18 km, no target – faster part as planned', easy: 'Work: distance 18 km, target heart rate Zone 2',
-    ten: ['Work: open, target heart rate Zone 2 – double-tap 10 min before the end', 'Work: time 10:00 min, no target – brisk'], tenPace: ['Work: distance 16 km, target heart rate Zone 2', 'Work: time 10:00 min, no target – brisk'],
+    ten: ['Work: open, target heart rate Zone 2 – double-tap 10 min before the end', 'Work: time 10:00 min, no target – brisk'], tenPace: ['Work: distance 16.5 km, target heart rate Zone 2', 'Work: time 10:00 min, no target – brisk'],
     probe: 'Repeat 8 × (plan 8–10): work distance 1 km, no target (only the last 3: 4:45–4:55 /km) · recovery time 1:00 min' }]
 ]) test.describe(`Uhr ${locale}`, () => {
   test.use({ locale });

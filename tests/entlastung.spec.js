@@ -60,7 +60,7 @@ test.describe('mit Startseite', () => {
     await history(page, [25, 25, 26, 25, 24, 25, 25, 25]);
     await page.evaluate(() => showArea('start'));
     await expect(page.locator('#startcontent .skicker').first()).toHaveText('Heute dran · Entlastungswoche');
-    await expect(page.locator('#startcontent .srowt', { hasText: 'Kraft' }).locator('.stip')).toContainText('Entlastungswoche: gleiches Gewicht, je Übung 1 Satz weniger');
+    await expect(page.locator('#startcontent .srowt', { hasText: 'Kraft' }).locator('.stip')).toContainText('Entlastungswoche: gleiches Gewicht, den Zirkel nach etwa zwei Dritteln der Zeit beenden'); // Zirkel (ab 1.15 passend zum Plan)
     await page.evaluate(() => { showArea('laufen'); }); await page.click('[data-runtab="woche"]');
     await expect(page.locator('#plancut')).toContainText('Entlastungswoche nach 7 Wochen Aufbau');
     // normale Woche: kein Hinweis

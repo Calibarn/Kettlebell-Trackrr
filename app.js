@@ -1695,7 +1695,7 @@ const effortKm = r => raceKm(r) + (r.trail ? (r.hm || 0) / 100 : 0);
 // Prognose aus der Form: [schnell, langsam] in Sekunden – auf der Straße bei Tageslicht beide gleich; null ohne Ergebnis
 const racePred = (r, tp = trainingPaces()) => {
   if (!tp) return null;
-  const t = riegel(tp.ref.t10, 10, effortKm(r)), f = [r.trail && RACE_SLOW.trail, r.dark && (r.trail ? RACE_SLOW.darkTrail : RACE_SLOW.dark)].filter(Boolean);
+  const ek = effortKm(r), lr = ek >= 15 && !r.trail ? longRef() : null, t = Math.max(riegel(tp.ref.t10, 10, ek), lr ? riegel(lr.r.time, lr.km, ek) : 0), f = [r.trail && RACE_SLOW.trail, r.dark && (r.trail ? RACE_SLOW.darkTrail : RACE_SLOW.dark)].filter(Boolean);
   return [0, 1].map(i => f.reduce((a, x) => a * (1 + x[i]), t));
 };
 // Bereich auf Minuten: „55–61 Min.“, „1:02–1:08 h“, „58 Min. – 1:04 h“; ohne Bereich wie bisher auf die Sekunde
@@ -1892,7 +1892,11 @@ function seasonPlan(today = localDay(), opt = {}) {
       x.long = L === null ? null : L * SEASON.cutLong; x.km = W === null ? null : W * SEASON.cutWeek; return;
     }
     if (i < hold) { x.long = L; x.km = W; x.painHold = true; streak++; peakL = L; peakW = W; return; }
-    L = grow(L, capL); W = grow(W, capW); x.long = L; x.km = W; streak++; peakL = L; peakW = W;
+    const Ln = grow(L, capL); W = grow(W, capW);
+    // Longrun höchstens halb so lang wie die Woche (ab 1.15) – sonst bleibt für Qualität und lockere Läufe kaum etwas; wächst dann mit der Woche
+    const capShare = W === null ? null : Math.max(8, W * SEASON.longShare); // bis 8 km darf er auch bei kleinem Umfang wachsen
+    L = Ln !== null && capShare !== null && Ln > capShare ? Math.max(L, capShare) : Ln;
+    x.long = L; x.km = W; streak++; peakL = L; peakW = W;
   });
   // B-Rennen: ersetzt die Qualitätseinheit, ab Halbmarathon bzw. ab 80 % des geplanten Longruns auch den Longrun, und zählt in die Wochen-km
   for (const x of weeks) for (const b of x.b) {
@@ -2098,7 +2102,14 @@ function weekLongNote(x) {
 // Fester Kraft-Plan eines Wochentags (nur, wenn die Geräte dafür eingetragen sind), sonst null
 // Im Urlaub ist jeder Krafttag ein Hotel-Tag (auch ein Kurs-Tag); „Gym/Kurs“ hat keinen App-Plan
 // „wechselnd“ (ab 1.13) braucht das Datum: dann kommt der Plan dran, der am längsten her ist
-const dayPlan = (d, date) => { if (vacation()) return 'hotel'; const pk = profile.week.strengthPlan[d]; if (pk === 'rot') return rotPlan(date || addDays(weekStart(localDay()), dayIdx(d))); return pk && PLANS[pk] && planOwned(pk) ? pk : null; };
+const dayPlan = (d, date) => {
+  if (vacation()) return 'hotel'; const pk = profile.week.strengthPlan[d], day = date || addDays(weekStart(localDay()), dayIdx(d));
+  if (pk === 'rot') return rotPlan(day);
+  if (!(pk && PLANS[pk] && planOwned(pk))) return null;
+  // ab 1.15: in Tapering, Rennwoche und erster Erholungswoche auch feste Beinpläne gegen einen Plan ohne Beine tauschen
+  if (!NO_LEGS.includes(pk) && pk !== 'mini' && legsRest(weekOf(day))) return NO_LEGS.find(k => planOwned(k)) || pk;
+  return pk;
+};
 /* Krafttage „wechselnd“: alle Pläne, die du machen kannst, der Reihe nach – an jedem dieser Tage der, der am längsten nicht dran war
    (nie gemacht zuerst, bei Gleichstand in der Reihenfolge der Reiter). Was du sonst trainierst, zählt mit; ein verpasster Plan bleibt vorne.
    Pläne, die an einem anderen Tag fest stehen, sind nicht dabei. Am Tag vor einer Qualität und an Tagen mit Qualität oder Longrun nur Pläne ohne schwere Beinarbeit.
@@ -2426,7 +2437,7 @@ function renderPlanWeek(S) {
     <p class="tiny">${T('Einheit antippen, wenn sie diese Woche entfällt. Tage stellst du unter <b>Profil → Trainingswoche</b> ein.', 'Tap a session if it’s skipped this week. Set the days under <b>Profile → Training week</b>.')}</p>
     ${x.cut ? `<div class="alert" id="plancut">${T(`<b>Entlastungswoche</b> nach ${x.cutAfter} Wochen Aufbau: ca. 25 % weniger km, Longrun und Qualität kürzer – das Tempo bleibt. Kraft mit gleichem Gewicht, je Übung 1 Satz weniger. Nächste Woche geht es normal weiter.`, `<b>Deload week</b> after ${x.cutAfter} weeks of building: about 25 % fewer km, long run and quality shorter – the pace stays. Strength with the same weight, 1 set less per exercise. Next week continues as normal.`)}</div>` : ''}${recNote}${bs}
     ${S.hasData ? '' : `<p class="tiny">${T('Für Longrun und Wochen-km: unter <b>Umfang</b> deine Läufe oder Wochensummen der letzten Wochen eintragen.', 'For long run and weekly km: enter your runs or weekly totals of the last weeks under <b>Volume</b>.')}</p>`}
-    ${!x.a && !x.bLong && x.long && x.km && x.long > 0.6 * x.km ? `<div class="alert due" id="planratio">${T(`Der Longrun ist ${Math.round(x.long / x.km * 100)} % deiner Wochen-km – für Qualität und lockere Läufe bleibt kaum etwas. Fehlen unter <b>Umfang</b> Läufe? Dann dort nachtragen, der Plan rechnet sofort neu.`, `The long run is ${Math.round(x.long / x.km * 100)} % of your weekly km – hardly anything is left for quality and easy runs. Are runs missing under <b>Volume</b>? Add them there, the plan recalculates immediately.`)}</div>` : ''}
+    ${!x.a && !x.bLong && x.long && x.km && x.long > (SEASON.longShare + 0.05) * x.km ? `<div class="alert due" id="planratio">${T(`Der Longrun ist ${Math.round(x.long / x.km * 100)} % deiner Wochen-km – für Qualität und lockere Läufe bleibt kaum etwas. Fehlen unter <b>Umfang</b> Läufe? Dann dort nachtragen, der Plan rechnet sofort neu.`, `The long run is ${Math.round(x.long / x.km * 100)} % of your weekly km – hardly anything is left for quality and easy runs. Are runs missing under <b>Volume</b>? Add them there, the plan recalculates immediately.`)}</div>` : ''}
     ${R && !x.a && !x.noLong && !x.bLong && x.long > R.max ? `<p class="tiny">${T(`Longrun auf ${kmText(R.max)} km begrenzt: längster Lauf der letzten 30 Tage plus 10 %.`, `Long run capped at ${kmText(R.max)} km: longest run of the last 30 days plus 10 %.`)}</p>` : ''}
   </div></div>`;
 }
@@ -2586,7 +2597,16 @@ const groupLabel = g => g === 'wfl' ? 'Wings for Life' : g === 'pace' ? 'Pace Ra
 const wflResult = r => !!r.race && races.some(x => x.id === r.race && x.fmt === 'wfl');
 const paceLevels = () => races.filter(r => r.fmt === 'pace' && r.level !== undefined).sort((a, b) => a.date.localeCompare(b.date));
 const groupKm = g => SEASON.dist[g] ? SEASON.dist[g].km : Number(g.slice(2));
-const riegel = (t, from, to) => t * Math.pow(to / from, 1.06);
+/* Riegel-Exponent je Distanz (ab 1.15): bis 10 km 1,06, Halbmarathon 1,09, Marathon 1,13, dazwischen linear. 1,06 für alle Distanzen
+   unterschätzt bei Hobbyläufern die Zeit auf langen Strecken deutlich (Vickers & Vertosick 2016) – zu schneller Start, Einbruch hinten raus. */
+const riegelExp = km => km <= 10 ? 1.06 : km <= 21.0975 ? 1.06 + 0.03 * (km - 10) / 11.0975 : Math.min(1.13, 1.09 + 0.04 * (km - 21.0975) / 21.0975);
+const riegel = (t, from, to) => t * Math.pow(to / from, riegelExp(Math.max(from, to)));
+// Für lange Rennen zählt ein aktuelles langes Ergebnis mit (ab 1.15): Prognose = die langsamere aus Form (10-km-Wert) und letztem
+// Ergebnis ab 15 km der letzten 120 Tage – wer hinten raus einbricht, soll nicht nach der 10-km-Form planen
+function longRef(today = localDay()) {
+  const from = addDays(today, -120), l = results.filter(r => !r.trail && r.date >= from && r.date <= today).map(r => ({ r, km: groupKm(resultGroup(r)) })).filter(x => x.km >= 15 && x.km <= 43);
+  return l.length ? l.reduce((a, b) => b.r.date > a.r.date ? b : a) : null;
+}
 let bestView = load(KEYS.bestview, null); if (!isObj(bestView)) bestView = {};
 // Zeile über der eingeklappten Bestzeiten-Liste unter „Rennen“: je Distanz die beste Zeit (höchstens drei)
 function bestsSummary() {
@@ -2665,9 +2685,9 @@ function renderBests() {
     </div></div>
     ${g.startsWith('tr') ? `<p class="footer">${T('Trail-Zeiten hängen an Höhenmetern und Untergrund – sie zählen nicht für deine Tempos und geben keine Prognose für die Straße.', 'Trail times depend on climbing and terrain – they don’t count for your paces and give no prediction for the road.')}</p>` : `<div class="header">${T('Prognose aus dieser Bestzeit', 'Prediction from this best time')}</div><div class="group"><div class="splits" style="padding:12px 16px" id="bestpred">${Object.entries(SEASON.dist).filter(([k]) => k !== g).map(([k, d]) => `<span><small>${esc(d.label)}</small>${hms(riegel(pb.time, km, d.km))}</span>`).join('')}</div></div>
     <div class="group" style="margin-top:12px"><details id="bestcalc"><summary class="row"><span class="txt"><b>${T('So wird gerechnet', 'How it is calculated')}</b><small>${T('Riegel-Formel mit deiner Bestzeit', 'Riegel formula with your best time')}</small></span><span class="chev"></span></summary><div class="panel">
-      <p class="tiny">${T('Zeit₂ = Zeit₁ × (Distanz₂ ÷ Distanz₁)<sup>1,06</sup>', 'time₂ = time₁ × (distance₂ ÷ distance₁)<sup>1.06</sup>')}</p>
-      <ul class="notes">${Object.entries(SEASON.dist).filter(([k]) => k !== g).map(([k, d]) => `<li>${esc(d.label)}: ${hms(pb.time)} × (${kmText(Math.round(d.km * 10000) / 10000)} ÷ ${kmText(km)})<sup>1,06</sup> = ${hms(pb.time)} × ${kmText(Math.round(Math.pow(d.km / km, 1.06) * 1000) / 1000)} ≈ <b>${hms(riegel(pb.time, km, d.km))}</b> (${paceText(riegel(pb.time, km, d.km), d.km)})</li>`).join('')}</ul>
-      <p class="tiny">${T('Für längere Distanzen meist zu optimistisch, wenn der Umfang dafür noch fehlt – beim Marathon eher 5–10 % Puffer. Mehr unter <b>Laufen → Wissen → Tempo &amp; Tipps</b>.', 'Usually too optimistic for longer distances if the volume is still missing – for the marathon better 5–10 % buffer. More under <b>Running → Knowledge → Pace &amp; tips</b>.')}</p>
+      <p class="tiny">${T('Zeit₂ = Zeit₁ × (Distanz₂ ÷ Distanz₁)<sup>e</sup> – e = 1,06 bis 10 km, 1,09 Halbmarathon, 1,13 Marathon (für Hobbyläufer realistischer als überall 1,06)', 'time₂ = time₁ × (distance₂ ÷ distance₁)<sup>e</sup> – e = 1.06 up to 10 km, 1.09 half marathon, 1.13 marathon (more realistic for recreational runners than 1.06 everywhere)')}</p>
+      <ul class="notes">${Object.entries(SEASON.dist).filter(([k]) => k !== g).map(([k, d]) => `<li>${esc(d.label)}: ${hms(pb.time)} × (${kmText(Math.round(d.km * 10000) / 10000)} ÷ ${kmText(km)})<sup>${riegelExp(Math.max(d.km, km)).toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</sup> = ${hms(pb.time)} × ${kmText(Math.round(riegel(1, km, d.km) * 1000) / 1000)} ≈ <b>${hms(riegel(pb.time, km, d.km))}</b> (${paceText(riegel(pb.time, km, d.km), d.km)})</li>`).join('')}</ul>
+      <p class="tiny">${T('Fehlt der Umfang für die längere Distanz, wird es trotzdem schwer – beim ersten Marathon lieber noch etwas Puffer einplanen. Mehr unter <b>Laufen → Wissen → Tempo &amp; Tipps</b>.', 'If the volume for the longer distance is missing, it will still be tough – for a first marathon better plan some extra buffer. More under <b>Running → Knowledge → Pace &amp; tips</b>.')}</p>
     </div></details></div>`}
     <div class="header">${T('Ergebnisse', 'Results')} · ${esc(groupLabel(g))}</div><div class="group" id="bestlist">${list.slice().reverse().map(r => `<div class="row"><span class="dur">${dateGerman(r.date)}</span><span class="txt"><b>${hms(r.time)}${isPb.has(r.id) ? ' 🏆' : ''}</b><small>${paceText(r.time, r.km)}${r.name ? ' · ' + esc(r.name) : ''}</small></span><button type="button" class="btn small danger" data-bestdel="${esc(r.id)}" aria-label="${T(`Ergebnis vom ${dateGerman(r.date)} löschen`, `Delete result of ${dateGerman(r.date)}`)}">${T('Löschen', 'Delete')}</button></div>`).join('')}</div>`;
   return html;
@@ -2771,7 +2791,8 @@ function todayItems() {
   // ein heute eingetragener Lauf hakt den geplanten Lauf ab (auch ohne Saisonplan)
   const ranToday = ranOn(today);
   // Entlastungswoche: Kraft mit gleichem Gewicht, aber weniger Sätzen; Kurs lockerer
-  const cutTip = (it, gym) => [tip(it), x && x.cut ? (gym ? T('Entlastungswoche: etwas lockerer als sonst', 'Deload week: a bit easier than usual') : T('Entlastungswoche: gleiches Gewicht, je Übung 1 Satz weniger', 'Deload week: same weight, 1 set less per exercise')) : ''].filter(Boolean).join(' · ');
+  const deload = pk => { const m = PLANS[pk] && PLANS[pk].mode; return m === 'sets' ? T('Entlastungswoche: gleiches Gewicht, je Übung 1 Satz weniger', 'Deload week: same weight, 1 set less per exercise') : m === 'tabata' || m === 'emom' ? T('Entlastungswoche: eine Runde weniger einstellen', 'Deload week: set one round less') : T('Entlastungswoche: gleiches Gewicht, den Zirkel nach etwa zwei Dritteln der Zeit beenden (⏭)', 'Deload week: same weight, end the circuit after about two thirds of the time (⏭)'); };
+  const cutTip = (it, gym) => [tip(it), x && x.cut ? (gym ? T('Entlastungswoche: etwas lockerer als sonst', 'Deload week: a bit easier than usual') : deload(it.plan || plan)) : ''].filter(Boolean).join(' · ');
   const gymItem = it => ({ kind: 'strength', gym: gymOn(wd), key: it.key || 'strength-' + wd, title: `${T('Kurs', 'Class')} · ${gymOn(wd)}`, detail: it.sameDay ? it.base : it.detail || T('im Studio', 'at the gym'), act: 'gym', done: it.done || gymDone(today), tip: cutTip(it, true) });
   for (const it of items) out.push(Object.assign(it.kind === 'strength' && !it.swap && !it.extraAdd && gymOn(wd) ? gymItem(it) : it.kind === 'strength' ? Object.assign(kraft(it.plan || plan), { key: it.key, swap: it.swap, extraAdd: it.extraAdd, done: it.done, note: it.sameDay ? it.base : it.detail, tip: cutTip(it, false) }) : Object.assign({}, it, { act: RUN(it) ? 'plan' : null, done: it.done || (RUN(it) && ranToday) }), { sched: !!all }));
   const mi = mobItem(); if (mi) out.push(mi);
