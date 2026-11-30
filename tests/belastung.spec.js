@@ -131,3 +131,27 @@ test('Tapering: im Schnitt 40–60 % weniger, Rennwoche mit dem Rennen', async (
   });
   await expect(page.locator('.planweek.race')).toContainText('mit Rennen');
 });
+
+test.describe('mit Startseite', () => {
+  test.use({ start: true });
+  test('Startseite: Antippen der Einheit öffnet die Detailansicht – Mobility-Routine, Kraft-Plan, Laufplan – ohne zu starten', async ({ page }) => {
+    await page.evaluate(() => {
+      const wd = new Date(localDay() + 'T12:00:00').getDay();
+      Object.assign(profile.week, { runner: 'runner', quality: wd, long: null, group: null, extras: [], strength: [wd], strengthPlan: { [wd]: 'sun' }, mobility: [wd], mobilityPlan: { [wd]: 'hocke' }, sauna: [] });
+      persistProfile(); mobView.tab = 'laeufer'; showArea('start');
+    });
+    const row = t => page.locator('#startcontent [data-startdetail]').filter({ hasText: t });
+    await row('Tiefe Hocke').locator('b').first().click();
+    await expect(page.locator('#area-mobility')).toBeVisible();
+    expect(await page.evaluate(() => [mobView.tab, mobView.alltag, typeof rt === 'undefined' || rt === null])).toEqual(['alltag', 'hocke', true]);
+    await expect(page.locator('#mobcontent')).toContainText('Tiefe Hocke');
+    await page.evaluate(() => showArea('start'));
+    await row('Oberkörper').locator('b').first().click();
+    await expect(page.locator('#area-kraft')).toBeVisible();
+    expect(await page.evaluate(() => [plan, running])).toEqual(['sun', false]);
+    await page.evaluate(() => showArea('start'));
+    await row('Qualität').locator('b').first().click();
+    await expect(page.locator('#area-laufen')).toBeVisible();
+    expect(await page.evaluate(() => runView.tab)).toBe('woche');
+  });
+});

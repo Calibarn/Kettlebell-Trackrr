@@ -3286,7 +3286,9 @@ function renderStart() {
   const logBtn = it => RUN(it) && it.key && !ranOn(today) ? `<button type="button" class="btn small primary sgo" data-logtoday="${esc(it.key)}">${T('Eintragen', 'Log')}</button>` : '';
   const btn = it => it.done ? `<span class="sdone">✓ ${T('erledigt', 'done')}</span>` : it.act === 'mob' ? `<button type="button" class="btn small primary sgo" data-startmob="${it.mob}">▶ ${T('Starten', 'Start')}</button>` : it.act === 'gym' ? `<button type="button" class="btn small primary sgo" data-gymdone="${esc(it.gym)}">✓ ${T('Abhaken', 'Check off')}</button>` : it.act === 'sauna' ? `<button type="button" class="btn small primary sgo" data-saunadone>✓ ${T('Abhaken', 'Check off')}</button>` : it.act === 'kraft' || it.act === 'starter' ? `<button type="button" class="btn small primary sgo" data-startact="${it.act}"${it.plan ? ` data-startplan="${it.plan}"` : ''}>▶ ${T('Starten', 'Start')}</button>` : it.act ? `<span class="sbtns"><button type="button" class="btn small sgo" data-startact="${it.act}">${T('Details', 'Details')}</button>${logBtn(it)}</span>` : '';
   const ico = it => startIcon(it.kind === 'strength' ? 'kraft' : it.kind === 'mobility' || it.kind === 'rest' ? 'mobility' : it.kind === 'sauna' ? 'sauna' : it.kind === 'extra' ? 'mehr' : 'laufen');
-  const rows = items.length ? items.map(it => `<div class="srowt${it.done ? ' isdone' : ''}">${ico(it)}<span class="txt"><b>${esc(it.title)}</b>${it.detail || it.note ? `<small>${esc([it.detail, it.note].filter(Boolean).join(' · '))}</small>` : ''}${it.need && it.need.length && !it.done ? `<small class="sneed"><b>${T('Du brauchst', 'You need')}:</b> ${esc(it.need.join(' · '))}</small>` : ''}${it.tip ? `<small class="stip">${esc(it.tip)}</small>` : ''}${longCtl(it)}${warmCtl(it)}${watchCtl(it)}${swapCtl(it, items)}</span>${swapOpen && swapOpen === it.key && !it.swap ? '' : btn(it)}</div>`).join('')
+  // ab 1.15: Antippen der Einheit öffnet die Detailansicht (Mobility-Routine, Kraft-Plan, Laufplan, Sauna) – ohne zu starten
+  const detailOf = it => it.act === 'mob' ? 'mob:' + it.mob : it.act === 'kraft' ? 'kraft:' + (it.plan || '') : it.act === 'sauna' ? 'sauna' : it.act === 'starter' || it.act === 'plan' ? 'plan' : null;
+  const rows = items.length ? items.map(it => `<div class="srowt${it.done ? ' isdone' : ''}">${ico(it)}<span class="txt"${detailOf(it) ? ` data-startdetail="${detailOf(it)}"` : ''}><b>${esc(it.title)}${detailOf(it) ? '<span class="schev" aria-hidden="true">›</span>' : ''}</b>${it.detail || it.note ? `<small>${esc([it.detail, it.note].filter(Boolean).join(' · '))}</small>` : ''}${it.need && it.need.length && !it.done ? `<small class="sneed"><b>${T('Du brauchst', 'You need')}:</b> ${esc(it.need.join(' · '))}</small>` : ''}${it.tip ? `<small class="stip">${esc(it.tip)}</small>` : ''}${longCtl(it)}${warmCtl(it)}${watchCtl(it)}${swapCtl(it, items)}</span>${swapOpen && swapOpen === it.key && !it.swap ? '' : btn(it)}</div>`).join('')
     : `<div class="srowt">${startIcon('mobility')}<span class="txt"><b>${T('Heute ist nichts geplant', 'Nothing planned today')}</b><small>${T('Ruhetag – oder eine kurze Mobility-Routine', 'Rest day – or a short mobility routine')}</small></span><button type="button" class="btn small sgo" data-go="mobility">Mobility</button></div>`;
   // Diese Woche: Kraft gegen die Krafttage im Profil, Laufen gegen den Plan bzw. den Schnitt der letzten 4 Wochen, Mobility als Anzahl
   const nK = saved.filter(e => e.date >= wk && e.date <= today).length + getGymLog().filter(e => e.d >= wk && e.d <= today).length;
@@ -3353,6 +3355,15 @@ $('startcontent').addEventListener('click', e => {
     const v = id => { const n = Number($(id).value); return painOk(n) ? n : 0; };
     Object.assign(r, pn.dataset.painnone ? { pain: 0, painAm: 0 } : { pain: v('painmax'), painAm: v('painam') }); persistRunLog();
     renderStart(); toast(painText(painStatus())); return;
+  }
+  const dt = e.target.closest('[data-startdetail]');
+  if (dt && !e.target.closest('button, input, select, label, a, summary')) {
+    const [k, v] = dt.dataset.startdetail.split(':');
+    if (k === 'mob') { const x = MOBILITY.routines[Number(v)]; if (x) { mobView.tab = x.tab; mobView[x.tab] = x.id; store(KEYS.mob, mobView); } showArea('mobility'); renderMobility(); }
+    else if (k === 'sauna') { mobView.tab = 'recovery'; store(KEYS.mob, mobView); showArea('mobility'); renderMobility(); }
+    else if (k === 'kraft') { if (v && PLANS[v] && v !== plan && !sessionActive()) setPlan(v); showArea('kraft'); }
+    else if (k === 'plan') { runView.tab = 'woche'; store(KEYS.run, runView); showArea('laufen'); renderRun(); }
+    window.scrollTo(0, 0); return;
   }
   const sm = e.target.closest('[data-startmob]'); if (sm) { const x = MOBILITY.routines[Number(sm.dataset.startmob)]; if (x) startRoutine('Mobility · ' + x.title, x.steps, () => { logMobility(x.title); renderStart(); }); return; }
   const sd = e.target.closest('[data-stripday]'); if (sd) { stripDay = stripDay === sd.dataset.stripday ? null : sd.dataset.stripday; renderStart(); return; }
