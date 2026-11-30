@@ -36,7 +36,8 @@ const listSeen = {}; // je Liste der Stand im Browser, den dieser Tab zuletzt ge
 let syncHook = null; // wird vom Geräte-Sync gesetzt und erfährt so jede Änderung
 let wiping = false;  // Werkseinstellung läuft: nichts mehr speichern (auch nicht beim Schließen der Seite)
 let mergeHook = null; // wird vom Geräte-Sync gesetzt: Listen mit dem zusammenführen, was ein zweiter Tab inzwischen gespeichert hat
-function store(k, v) { if (wiping) return false; try { if (mergeHook) v = mergeHook(k, v); const raw = JSON.stringify(v); localStorage.setItem(k, raw); if (k in listSeen) listSeen[k] = raw; if (syncHook) syncHook(k); return true; } catch (e) { logError(e && e.message, 'Speichern ' + k, e && e.stack); return false; } }
+let storeRev = 0; // zählt jedes Speichern – Zwischenergebnisse (z. B. allRuns) wissen so, ob sie neu rechnen müssen
+function store(k, v) { if (wiping) return false; try { if (mergeHook) v = mergeHook(k, v); const raw = JSON.stringify(v); localStorage.setItem(k, raw); storeRev++; if (k in listSeen) listSeen[k] = raw; if (syncHook) syncHook(k); return true; } catch (e) { logError(e && e.message, 'Speichern ' + k, e && e.stack); return false; } }
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -686,7 +687,8 @@ $('toast').addEventListener('click', e => { if (e.target.id !== 'toastundo' || !
 function renderTabs() {
   const t = $('tabs');
   // bis 10 Pläne zwei Reihen, mehr (z. B. mit dem Highlight-Plan) drei – sonst werden die Namen abgeschnitten
-  const list = PLAN_ORDER.filter(planOwned), cols = Math.ceil(list.length / (list.length > 10 ? 3 : 2));
+  const list = PLAN_ORDER.filter(planOwned), maxCols = Math.max(3, Math.floor((Math.min(window.innerWidth || 390, 700) - 32) / 86));
+  const rows = Math.max(list.length > 10 ? 3 : 2, Math.ceil(list.length / maxCols)), cols = Math.ceil(list.length / rows); // ab 1.15: ab ca. 86 px je Reiter, sonst eine Reihe mehr
   t.style.setProperty('--cols', cols);
   t.innerHTML = list.map((k, i) => `<button role="tab" type="button" data-plan="${k}" aria-selected="${k === plan}" class="${(i + 1) % cols === 0 || i === list.length - 1 ? 'rowend' : ''}${i >= cols ? ' row2' : ''}">${esc(PLANS[k].tab)}</button>`).join('');
   fitTabs();
@@ -1295,7 +1297,12 @@ function raceRuns() {
   races.forEach(r => { if (r.fmt === 'pace' && typeof r.level === 'number') put(r.date, r.level, r.name, r.id); });
   return [...by.values()];
 }
-const allRuns = () => runLog.concat(raceRuns()).sort((a, b) => a.date.localeCompare(b.date));
+let runsMemo = { key: null, list: null };
+const allRuns = () => {
+  const key = [storeRev, localDay(), runLog, runLog.length, results, results.length, races, races.length, runWeeks, runWeeks.length];
+  if (runsMemo.key && runsMemo.key.every((v, i) => v === key[i])) return runsMemo.list;
+  const list = runLog.concat(raceRuns()).sort((a, b) => a.date.localeCompare(b.date)); runsMemo = { key, list }; return list;
+};
 const ranOn = d => allRuns().some(r => r.date === d);
 const weekRuns = w => { const e = addDays(w, 6); return allRuns().filter(r => r.date >= w && r.date <= e); };
 const manualKm = (w, f = 'km') => { const e = runWeeks.find(x => x.week === w); return e && typeof e[f] === 'number' ? e[f] : null; };
@@ -2412,7 +2419,7 @@ function schedRows(x) {
     const note = it.skip ? `<small>${T('entfällt diese Woche', 'skipped this week')}</small>` : none + (it.from !== undefined ? `<small class="moved">${T(`verschoben von ${WD[it.from]}`, `moved from ${WD[it.from]}`)} · <button type="button" class="linkbtn" data-unmove="${it.key}">${T('rückgängig', 'undo')}</button></small>` : '') + (it.detail ? `<small>${esc(it.detail)}</small>` : '');
     const check = track && !race ? `<button type="button" class="schedcheck" data-done="${it.key}" aria-pressed="${!!it.done}" aria-label="${esc(it.title)} ${T('erledigt', 'done')}">${it.done ? '✓' : ''}</button>` : '';
     // „Entfällt“ erst nach Antippen der Zeile; „Wieder rein“ und der Nachhol-Vorschlag bleiben sichtbar
-    const btns = race ? '' : (to !== null ? `<button type="button" class="btn small" data-move="${it.key}" data-to="${to}">${T(`→ ${WD[to]}`, `→ ${WD[to]}`)}</button>` : '') + (it.done || !(it.skip || schedPick === it.key) ? '' : `<button type="button" class="btn small" data-skip="${it.key}" data-week="${x.week}">${it.skip ? T('Wieder rein', 'Restore') : T('Entfällt', 'Skip')}</button>`);
+    const btns = race ? '' : (to !== null ? `<button type="button" class="btn small" data-move="${it.key}" data-to="${to}" aria-label="${T(`Auf ${WD_LONG[to]} verschieben`, `Move to ${WD_LONG[to]}`)}">${T(`→ ${WD[to]}`, `→ ${WD[to]}`)}</button>` : '') + (it.done || !(it.skip || schedPick === it.key) ? '' : `<button type="button" class="btn small" data-skip="${it.key}" data-week="${x.week}">${it.skip ? T('Wieder rein', 'Restore') : T('Entfällt', 'Skip')}</button>`);
     return `<div class="row sched-${it.kind}${it.skip ? ' skipped' : ''}${it.done ? ' done' : ''}${race ? '' : ' schedpick'}"${race ? '' : ` data-schedpick="${it.key}"`}>${check}<span class="dur">${WD[it.d]}</span><span class="txt"><b>${esc(it.title)}</b>${note}${btns ? `<span class="schedbtns">${btns}</span>` : ''}</span></div>`;
   }).join('');
 }
@@ -2833,7 +2840,7 @@ function weekStrip() {
   const today = localDay(), wk = weekStart(today), w = profile.week, x = runnerLevel() === 'beginner' ? null : seasonPlan().weeks[0];
   const items = x ? weekSchedule(x).filter(o => !o.skip) : null, mob = getMobLog();
   const planned = (wd, d) => mobPlanned(d) || (items ? items.some(o => o.d === wd && (RUN(o) ? mod('laufen') : o.kind !== 'strength' || mod('kraft'))) : strengthDays().includes(wd) || (mod('laufen') && ([w.quality, w.long, w.group].includes(wd) || w.extras.some(e => e.d === wd))));
-  return `<div class="sstrip" role="list" aria-label="${T('Woche', 'Week')}">${[0, 1, 2, 3, 4, 5, 6].map(i => {
+  return `<div class="sstrip" role="group" aria-label="${T('Woche', 'Week')}">${[0, 1, 2, 3, 4, 5, 6].map(i => {
     const d = addDays(wk, i), wd = new Date(d + 'T12:00:00').getDay(), done = d <= today && (ranOn(d) || saved.some(e => e.date === d) || gymDone(d) || mob.some(e => e.d === d)), pl = planned(wd, d);
     const cls = done ? 'done' : pl ? (d < today ? 'miss' : 'plan') : 'rest', st = done ? T('trainiert', 'trained') : pl ? (d < today ? T('geplant, nichts eingetragen', 'planned, nothing logged') : T('geplant', 'planned')) : T('frei', 'rest');
     return `<button type="button" class="sday ${cls}${d === today ? ' today' : ''}${d === stripDay ? ' sel' : ''}" data-stripday="${d}" aria-pressed="${d === stripDay}" aria-label="${esc(`${WD_LONG[wd]} ${dateGerman(d)}: ${st}`)}"><small>${WD[wd]}</small><b>${Number(d.slice(8))}</b><i></i></button>`;
@@ -3735,8 +3742,9 @@ async function syncPick() {
   const types = [{ description: 'Tagwerk Sync', accept: { 'application/json': ['.json'] } }], prev = await handleGet();
   try {
     let h;
-    if (confirm(T('Gibt es die Sync-Datei schon (z. B. von einem anderen Gerät)?\n\nOK = vorhandene Datei auswählen\nAbbrechen = neue Datei anlegen', 'Does the sync file already exist (e.g. from another device)?\n\nOK = choose the existing file\nCancel = create a new file'))) [h] = await window.showOpenFilePicker(Object.assign({ types }, prev ? { startIn: prev } : {}));
-    else h = await window.showSaveFilePicker(Object.assign({ suggestedName: SYNC_FILE, types }, prev ? { startIn: prev } : {}));
+    if (confirm(T('Gibt es die Sync-Datei schon (z. B. von einem anderen Gerät)?\n\nOK = vorhandene Datei auswählen', 'Does the sync file already exist (e.g. from another device)?\n\nOK = choose the existing file'))) [h] = await window.showOpenFilePicker(Object.assign({ types }, prev ? { startIn: prev } : {}));
+    else if (confirm(T('Neue Sync-Datei anlegen?', 'Create a new sync file?'))) h = await window.showSaveFilePicker(Object.assign({ suggestedName: SYNC_FILE, types }, prev ? { startIn: prev } : {}));
+    else return null;
     if (!(await handleReady(h, true))) { toast(T('Ohne Schreibrecht kann die App die Datei nicht aktualisieren.', 'Without write permission the app cannot update the file.')); return null; }
     await handleSet(h); renderSyncStatus(); toast(T(`Sync-Datei festgelegt: „${h.name}“.`, `Sync file set: “${h.name}”.`)); return h;
   } catch (e) { if (e && e.name !== 'AbortError') toast(T('Die Datei konnte nicht festgelegt werden.', 'The file could not be set.')); return null; }
