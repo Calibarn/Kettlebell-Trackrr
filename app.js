@@ -114,7 +114,7 @@ function normProfile(p) {
       strength,
       // Weitere Einheiten (bis 4): Tag, Art (easy = lockerer Lauf, quality = zweite Qualität, other = anderes wie Rad oder Kurs), Name; bis 1.0 ein Feld extraDay/extraName
       extras: normExtras(wk),
-      track: wk.track === true, runner: wk.runner === 'beginner' || wk.runner === 'runner' ? wk.runner : null,
+      track: wk.track === true, painCheck: wk.painCheck === true, runner: wk.runner === 'beginner' || wk.runner === 'runner' ? wk.runner : null,
       strengthFixed: Array.isArray(wk.strengthFixed) ? [...new Set(wk.strengthFixed.filter(d => isWd(d) && strength.includes(d)))] : [],
       // fester Kraft-Plan je Krafttag (Wochentag → Plan); fehlt er, gilt der zuletzt genutzte Plan
       strengthPlan: isObj(wk.strengthPlan) ? Object.fromEntries(Object.entries(wk.strengthPlan).filter(([d, pk]) => strength.includes(Number(d)) && typeof pk === 'string' && (PLANS[pk] || pk === 'gym' || pk === 'rot'))) : {},
@@ -1089,7 +1089,8 @@ function renderProfile() {
     ${w.mobility.length ? `<p class="tiny">${T('Routine je Mobility-Tag – „frei“ nimmt die zuletzt genutzte', 'Routine per mobility day – “free” uses the last one you used')}</p><div class="dayplans">${WEEK_ORDER.filter(d => w.mobility.includes(d)).map(d => `<label class="dayplan"><span>${WD[d]}</span><select data-wkmob="${d}" aria-label="${T(`Mobility-Routine am ${WD_LONG[d]}`, `Mobility routine on ${WD_LONG[d]}`)}"><option value="">${T('frei', 'free')}</option>${MOBILITY.routines.map(r => `<option value="${r.id}"${w.mobilityPlan[d] === r.id ? ' selected' : ''}>${esc(tr(r.label))}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
     <p class="tiny">${T('Sauna-Tage', 'Sauna days')}</p><div class="chips days" role="group" aria-label="${T('Sauna-Tage', 'Sauna days')}">${WEEK_ORDER.map(d => `<button type="button" class="chip" data-saunaday="${d}" aria-pressed="${w.sauna.includes(d)}">${WD[d]}</button>`).join('')}</div>
 ` : ''}    ${weekWarnings().map(t => `<div class="alert due">${esc(t)}</div>`).join('')}
-    <p class="tiny">${T('Optional: im Plan abhaken, was erledigt ist, und Verpasstes in derselben Woche auf einen freien Tag verschieben.', 'Optional: tick off in the plan what is done and move missed sessions to a free day in the same week.')}</p><div class="chips"><button type="button" class="chip" data-wktrack aria-pressed="${w.track}">${T('Abhaken & nachholen', 'Tick off & catch up')}</button></div>`;
+    <p class="tiny">${T('Optional: im Plan abhaken, was erledigt ist, und Verpasstes in derselben Woche auf einen freien Tag verschieben.', 'Optional: tick off in the plan what is done and move missed sessions to a free day in the same week.')}</p><div class="chips"><button type="button" class="chip" data-wktrack aria-pressed="${w.track}">${T('Abhaken & nachholen', 'Tick off & catch up')}</button></div>${mod('laufen') ? `
+    <p class="tiny">${T('Optional: am Morgen nach jedem Lauf kurz den Schmerz eintragen (0–10). Ist er zu hoch oder steigt er, hält der Plan den Umfang bzw. nimmt das Tempo raus.', 'Optional: the morning after each run briefly enter the pain (0–10). If it is too high or rising, the plan holds the volume or takes out the speed.')}</p><div class="chips"><button type="button" class="chip" data-wkpain aria-pressed="${w.painCheck}">${T('Schmerz-Check nach Läufen', 'Pain check after runs')}</button></div>` : ''}`;
   const zr = n => zoneRange(n);
   $('hrpanel').innerHTML = `<div class="raceform" style="padding:0">
       <div class="field"><label for="hrmax">${T('Maximale HF', 'Max HR')}</label><input id="hrmax" type="text" inputmode="numeric" autocomplete="off" placeholder="${T('z. B. 184', 'e.g. 184')}" value="${h.max ?? ''}"></div>
@@ -1143,6 +1144,7 @@ function onProfileClick(e) {
   const xd = t.closest('[data-xdel]'); if (xd) { profile.week.extras.splice(Number(xd.dataset.xdel), 1); persistProfile(); renderProfile(); renderRun(); return; }
   if (t.id === 'wkxadd') { const used = [profile.week.quality, profile.week.long, profile.week.group, ...profile.week.extras.map(e => e.d)], d = WEEK_ORDER.find(x => !used.includes(x)); profile.week.extras.push({ d: d ?? 6, type: 'easy', name: '' }); persistProfile(); renderProfile(); renderRun(); return; }
   if (t.closest('[data-wktrack]')) { profile.week.track = !profile.week.track; persistProfile(); renderProfile(); renderRun(); return; }
+  if (t.closest('[data-wkpain]')) { profile.week.painCheck = !profile.week.painCheck; persistProfile(); renderProfile(); toast(profile.week.painCheck ? T('Schmerz-Check an: am Morgen nach einem Lauf fragt die Startseite nach.', 'Pain check on: the morning after a run the home screen asks.') : T('Schmerz-Check aus.', 'Pain check off.')); return; }
   const mt = t.closest('[data-modtoggle]');
   if (mt) { const k = mt.dataset.modtoggle, on = !mod(k); if (!on && ['kraft', 'laufen', 'mobility'].filter(mod).length === 1) { toast(T('Mindestens ein Bereich bleibt an.', 'At least one area stays on.')); return; } profile.modules[k] = on; profileChanged('week'); applyModules(); renderStart(); return; }
   const mdy = t.closest('[data-mobday]');
@@ -1267,11 +1269,33 @@ function setWeekKm(w, f, v) {
 }
 // Optional zum Lauf: Zeit (s), Ø-Puls und Art der geplanten Einheit (für die Auswertung) – nur gültige Werte
 const RUN_KIND_SET = ['easy', 'recovery', 'long', 'group', 'quality'];
+/* Schmerz-Check (ab 1.15): je Lauf optional der höchste Schmerz nach dem Lauf (bis abends) und am nächsten Morgen, 0–10.
+   Ampel angelehnt an das Schmerz-Monitoring-Modell der Sportphysiotherapie (Silbernagel et al. 2007, dort bis 5/10 bei Sehnen) –
+   für Leiste und Knochen vorsichtiger: bis 3 und am Morgen weg = grün; 4–5, am Morgen noch da oder von Lauf zu Lauf steigend = gelb
+   (Umfang halten); ab 6 oder am Morgen ab 4 = rot (kein Tempo, abklären). Gilt 7 Tage ab dem letzten Lauf mit Angabe. */
+const painOk = v => Number.isInteger(v) && v >= 0 && v <= 10;
+function painStatus(today = localDay()) {
+  const rs = runLog.filter(r => r.date <= today && r.date >= addDays(today, -21) && (painOk(r.pain) || painOk(r.painAm)));
+  const recent = rs.filter(r => r.date >= addDays(today, -7)); if (!recent.length) return null;
+  const last = recent.at(-1), p = rs.filter(r => painOk(r.pain)).slice(-3).map(r => r.pain);
+  const rising = p.length === 3 && p[0] < p[1] && p[1] < p[2] && p[2] >= 2;
+  const red = recent.some(r => r.pain >= 6 || r.painAm >= 4);
+  return { level: red ? 'red' : last.pain >= 4 || last.painAm >= 1 || rising ? 'yellow' : 'green', last, rising };
+}
+const painHold = () => { const st = painStatus(); return !!st && st.level !== 'green'; };
+function painText(st) {
+  if (!st) return '';
+  if (st.level === 'red') return T('Schmerz-Check rot: kein Tempo und nicht steigern – nur locker oder Pause, bis es nach dem Lauf höchstens 3/10 ist und am Morgen weg. Bleibt es so, ärztlich abklären. Sofort pausieren bei Schmerz beim Gehen, in Ruhe oder nachts, bei Hinken oder wenn Hüpfen auf einem Bein wehtut.', 'Pain check red: no speed and no increase – only easy or rest until it is at most 3/10 after the run and gone in the morning. If it stays like this, get it checked by a doctor. Stop right away if it hurts when walking, at rest or at night, if you limp or if hopping on one leg hurts.');
+  if (st.level === 'yellow') return T(`Schmerz-Check gelb${st.rising ? ' (steigt von Lauf zu Lauf)' : ''}: Umfang diese und nächste Woche halten, nicht steigern. Grün wird es, wenn es nach dem Lauf höchstens 3/10 ist und am nächsten Morgen weg.`, `Pain check yellow${st.rising ? ' (rising from run to run)' : ''}: hold the volume this week and next, no increase. It turns green when it is at most 3/10 after the run and gone the next morning.`);
+  return T('Schmerz-Check grün: weiter wie geplant.', 'Pain check green: carry on as planned.');
+}
+const painSel = (id, v) => `<select id="${id}"><option value="">–</option>${Array.from({ length: 11 }, (_, i) => `<option value="${i}"${v === i ? ' selected' : ''}>${i}</option>`).join('')}</select>`;
+const PAIN_SCALE = () => T('0 = nichts, 3 = spürbar, aber kein Problem, 6 = stark, 10 = unerträglich.', '0 = nothing, 3 = noticeable but no problem, 6 = strong, 10 = unbearable.');
 /* Intervalle einer Qualitätseinheit (ab 1.6): je Wiederholung Strecke (km), Zeit (s) und Max-Puls – jeweils optional, nur gültige Werte.
    Der ganze Lauf (km, Zeit, Ø-Puls) steht wie bisher am Lauf selbst – inklusive Ein- und Auslaufen. */
 const cleanReps = a => Array.isArray(a) ? a.slice(0, 40).map(x => isObj(x) ? Object.assign({}, typeof x.km === 'number' && x.km >= 0.05 && x.km <= 20 ? { km: Math.round(x.km * 1000) / 1000 } : {},
   Number.isInteger(x.sec) && x.sec >= 5 && x.sec <= 7200 ? { sec: x.sec } : {}, Number.isInteger(x.max) && x.max >= 60 && x.max <= 230 ? { max: x.max } : {}) : {}).filter(x => Object.keys(x).length) : [];
-const runExtra = e => { const reps = cleanReps(e.reps); return Object.assign({}, Number.isInteger(e.sec) && e.sec >= 60 && e.sec <= 86400 ? { sec: e.sec } : {}, Number.isInteger(e.hr) && e.hr >= 40 && e.hr <= 230 ? { hr: e.hr } : {}, RUN_KIND_SET.includes(e.kind) ? { kind: e.kind } : {}, reps.length ? { reps } : {}); };
+const runExtra = e => { const reps = cleanReps(e.reps); return Object.assign({}, Number.isInteger(e.sec) && e.sec >= 60 && e.sec <= 86400 ? { sec: e.sec } : {}, Number.isInteger(e.hr) && e.hr >= 40 && e.hr <= 230 ? { hr: e.hr } : {}, RUN_KIND_SET.includes(e.kind) ? { kind: e.kind } : {}, reps.length ? { reps } : {}, painOk(e.pain) ? { pain: e.pain } : {}, painOk(e.painAm) ? { painAm: e.painAm } : {}); };
 function addRun(date, km, extra = {}) { const r = Object.assign({ id: uid(), date, km }, runExtra(extra)); runLog.push(r); runLog.sort((a, b) => a.date.localeCompare(b.date)); persistRunLog(); return r; }
 function deleteRun(id) { runLog = runLog.filter(r => r.id !== id); persistRunLog(); }
 // Längster Lauf der 30 Tage bis „day“ (before: nur die Tage davor – zum Prüfen eines Laufs).
@@ -1371,6 +1395,7 @@ function renderUmfang() {
   return `<div class="header">${e ? T('Lauf bearbeiten', 'Edit run') : T('Lauf eintragen', 'Add a run')}</div><div class="group"><div class="runadd"><input type="date" id="rundate" value="${e ? e.date : today}" max="${today}" aria-label="${T('Datum des Laufs', 'Date of the run')}"><input type="text" inputmode="decimal" autocomplete="off" id="runkm" placeholder="km" value="${e ? esc(kmText(e.km)) : ''}" aria-label="${T('Kilometer des Laufs', 'Kilometres of the run')}"><button type="button" class="btn small primary" id="runaddbtn">${e ? T('Speichern', 'Save') : T('Hinzufügen', 'Add')}</button></div>
       <div class="runadd2"><span class="ra-time"><label>${T('Zeit (optional)', 'Time (optional)')}</label>${timeFields('runtime', e && e.sec ? e.sec : null, T('Zeit', 'Time'))}</span><span><label for="runhr">${T('Ø Puls', 'Avg HR')}</label><input type="text" inputmode="numeric" maxlength="3" autocomplete="off" id="runhr" placeholder="${T('optional', 'optional')}" value="${e && e.hr ? e.hr : ''}"></span>
       <span><label for="runkind">${T('Art', 'Type')}</label><select id="runkind">${[['', T('nach Plan', 'from plan')], ['easy', T('Locker', 'Easy')], ['recovery', T('Regeneration', 'Recovery')], ['long', T('Longrun', 'Long run')], ['group', T('Laufgruppe', 'Running group')], ['quality', T('Intervall/Tempo', 'Intervals/tempo')]].map(([v, l]) => `<option value="${v}"${e && e.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></span></div>
+      ${profile.week.painCheck || (e && (painOk(e.pain) || painOk(e.painAm))) ? `<div class="runadd2"><span><label for="runpain">${T('Schmerz nach dem Lauf', 'Pain after the run')}</label>${painSel('runpain', e && e.pain)}</span><span><label for="runpainam">${T('am nächsten Morgen', 'next morning')}</label>${painSel('runpainam', e && e.painAm)}</span></div><p class="tiny">${esc(PAIN_SCALE())}</p>` : ''}
       ${repsHtml('runreps', e && e.reps, repPlanOn(e ? e.date : today), formQuality(e ? e.date : today, e ? e.kind || '' : ''))}
       ${e ? `<div class="raceactions runeditact"><button type="button" class="btn small danger" data-rundel="${esc(e.id)}">${T('Löschen', 'Delete')}</button><button type="button" class="btn small" id="runcancel">${T('Abbrechen', 'Cancel')}</button></div>` : ''}<div id="runfb"></div></div>
     <div class="header">${T('Letzte Läufe', 'Recent runs')}</div><div class="group" id="runlist"></div>
@@ -1404,7 +1429,7 @@ function renderLoad() {
   const recent = allRuns().filter(r => r.date >= addDays(today, -30) && r.date <= today).reverse();
   // Rennen aus dem Ergebnis: ohne Löschen – ein eingetragener Lauf am selben Tag ersetzt es
   if ($('runfb')) $('runfb').innerHTML = runFeedback ? feedbackCard(runFeedback) : '';
-  $('runlist').innerHTML = recent.length ? (runAll ? recent : recent.slice(0, 5)).map(r => { const sp = runSpike(r), tag = r.race ? 'div' : 'button'; return `<${tag}${r.race ? '' : ` type="button" data-runedit="${esc(r.id)}"`} class="row${r.race ? ' racerun' : ''}${r.id === runEdit ? ' editing' : ''}"><span class="dur">${dayLabel(r.date)}</span><span class="txt"><b>${kmText(r.km)} km</b>${r.race ? `<small>🏁 ${esc(r.name || T('Rennen', 'Race'))} · ${T('aus dem Ergebnis', 'from the result')}</small>` : ''}${r.sec || r.hr ? (() => { const v = runVerdict(runCheck(r)); return `<small>${esc(runStats(r).split(' · ').slice(1).join(' · '))}${v.short ? ` · <span class="${v.ok ? 'chkok' : 'chkwarn'}">${esc(v.short)}</span>` : ''}</small>`; })() : ''}${r.reps ? `<small class="repmini">${esc(repShort(repStats(r)))}</small>` : ''}${sp ? `<small class="spike">${T(`+${sp} % gegenüber dem längsten der 30 Tage davor`, `+${sp} % over the longest of the 30 days before`)}</small>` : ''}</span>${r.race ? '' : '<span class="chev"></span>'}</${tag}>`; }).join('')
+  $('runlist').innerHTML = recent.length ? (runAll ? recent : recent.slice(0, 5)).map(r => { const sp = runSpike(r), tag = r.race ? 'div' : 'button'; return `<${tag}${r.race ? '' : ` type="button" data-runedit="${esc(r.id)}"`} class="row${r.race ? ' racerun' : ''}${r.id === runEdit ? ' editing' : ''}"><span class="dur">${dayLabel(r.date)}</span><span class="txt"><b>${kmText(r.km)} km</b>${r.race ? `<small>🏁 ${esc(r.name || T('Rennen', 'Race'))} · ${T('aus dem Ergebnis', 'from the result')}</small>` : ''}${r.sec || r.hr ? (() => { const v = runVerdict(runCheck(r)); return `<small>${esc(runStats(r).split(' · ').slice(1).join(' · '))}${v.short ? ` · <span class="${v.ok ? 'chkok' : 'chkwarn'}">${esc(v.short)}</span>` : ''}</small>`; })() : ''}${r.reps ? `<small class="repmini">${esc(repShort(repStats(r)))}</small>` : ''}${sp ? `<small class="spike">${T(`+${sp} % gegenüber dem längsten der 30 Tage davor`, `+${sp} % over the longest of the 30 days before`)}</small>` : ''}${painOk(r.pain) || painOk(r.painAm) ? `<small>${T('Schmerz', 'Pain')} ${painOk(r.pain) ? r.pain : '–'}/10${painOk(r.painAm) ? T(` · morgens ${r.painAm}/10`, ` · morning ${r.painAm}/10`) : ''}</small>` : ''}</span>${r.race ? '' : '<span class="chev"></span>'}</${tag}>`; }).join('')
       + (recent.length > 5 ? `<button type="button" class="row morerow" data-runall><span class="txt"><small>${runAll ? T('Weniger anzeigen', 'Show fewer') : T(`Alle ${recent.length} Läufe der letzten 30 Tage`, `All ${recent.length} runs of the last 30 days`)}</small></span></button>` : '')
       + (recent.some(r => r.race) ? `<p class="footer">${T('Rennen zählen automatisch an Tagen ohne eingetragenen Lauf – trägst du für den Tag einen Lauf ein (z. B. mit den km deiner Uhr), zählt nur der.', 'Races count automatically on days without an entered run – if you enter a run for that day (e.g. with your watch’s km), only that one counts.')}</p>` : '')
     : `<div class="row"><span class="txt"><small>${T('Noch keine einzelnen Läufe in den letzten 30 Tagen.', 'No single runs in the last 30 days yet.')}</small></span></div>`;
@@ -1590,9 +1615,11 @@ function addRunFromForm() {
   // Intervalle nur, wenn das Raster zu sehen ist (Art Intervall/Tempo bzw. „nach Plan“ am Qualitätstag)
   const rv = $('runreps') && !$('runreps').classList.contains('hide'), hint = repsHint($('runreps')), reps = rv ? repsRead('runreps') : []; if (reps === null) return;
   if (reps.length) ex.reps = reps;
+  const pf = $('runpain'), pv = id => $(id).value === '' ? undefined : Number($(id).value);
+  if (pf) { ex.pain = pv('runpain'); ex.painAm = pv('runpainam'); }
   if (was) {
     const kind = $('runkind').value || was.kind || 'easy';
-    for (const k of ['sec', 'hr', 'kind', 'reps']) delete was[k];
+    for (const k of ['sec', 'hr', 'kind', 'reps'].concat(pf ? ['pain', 'painAm'] : [])) delete was[k];
     Object.assign(was, { date: d, km }, runExtra(Object.assign(ex, { kind })));
     runLog.sort((a, b) => a.date.localeCompare(b.date)); persistRunLog(); runEdit = null; runFeedback = null;
     renderRun(); toast(T(`✓ Lauf vom ${dayLabel(d)} gespeichert.`, `✓ Run of ${dayLabel(d)} saved.`) + hint); return;
@@ -1801,6 +1828,7 @@ function seasonPlan(today = localDay(), opt = {}) {
   let L = opt.L0 !== undefined ? opt.L0 : R ? R.km : null, W = opt.W0 !== undefined ? opt.W0 : Ld.avg;
   // Aufbauwochen zählen ab der letzten tatsächlichen Entlastung (aus den eingetragenen Läufen), nicht ab heute
   let streak = opt.streak !== undefined ? opt.streak : buildStreak(start), peakL = L, peakW = W;
+  const hold = start === weekStart(localDay()) && painHold() ? 2 : 0; // Schmerz-Check gelb/rot: nicht steigern
   const grow = (v, cap) => v === null ? null : v >= cap ? v : Math.min(cap, v * (1 + SEASON.grow));
   weeks.forEach((x, i) => {
     const d = D(x.target.dist), p = x.phase, nextPh = weeks[i + 1] && weeks[i + 1].phase;
@@ -1822,6 +1850,7 @@ function seasonPlan(today = localDay(), opt = {}) {
       x.cut = true; x.cutAfter = streak; streak = 0;
       x.long = L === null ? null : L * SEASON.cutLong; x.km = W === null ? null : W * SEASON.cutWeek; return;
     }
+    if (i < hold) { x.long = L; x.km = W; x.painHold = true; streak++; peakL = L; peakW = W; return; }
     L = grow(L, capL); W = grow(W, capW); x.long = L; x.km = W; streak++; peakL = L; peakW = W;
   });
   // B-Rennen: ersetzt die Qualitätseinheit, ab Halbmarathon bzw. ab 80 % des geplanten Longruns auch den Longrun, und zählt in die Wochen-km
@@ -2126,13 +2155,15 @@ function weekSchedule(x) {
   if (x.a) add(new Date(x.a.date + 'T12:00:00').getDay(), 'race', T(`Rennen: ${x.a.name}`, `Race: ${x.a.name}`), raceLabel(x.a) + goalLine(x.a), { warm: x.a.dist });
   if (x.bRace) add(new Date(x.bRace.date + 'T12:00:00').getDay(), 'brace', T(`${prioText(planPrio(x.bRace))}-Rennen: ${x.bRace.name}`, `${prioText(planPrio(x.bRace))} race: ${x.bRace.name}`), raceLabel(x.bRace) + goalLine(x.bRace) + bRole(x), { warm: x.bRace.dist });
   const hg = w.quality !== null && x.phase !== 'recover' ? hardGymBefore(w.quality, x.week) : null;
-  if (hg && (!x.a || before(w.quality, 2)) && !x.bRace) add(w.quality, 'quality', T('Locker laufen', 'Easy run'), hrize(T(`locker, Zone 2 – gestern ${hg} (hart), daher heute keine Qualität`, `easy, Zone 2 – ${hg} yesterday (hard), so no quality today`)) + easyPace(), { easy: true, afterHard: hg });
+  const pr = x.week === weekStart(localDay()) && (painStatus() || {}).level === 'red';
+  if (pr && w.quality !== null && (!x.a || before(w.quality, 2)) && !x.bRace) add(w.quality, 'quality', T('Locker laufen', 'Easy run'), hrize(T('locker, Zone 2 – Schmerz-Check rot: kein Tempo', 'easy, Zone 2 – pain check red: no speed')) + easyPace(), { easy: true });
+  else if (hg && (!x.a || before(w.quality, 2)) && !x.bRace) add(w.quality, 'quality', T('Locker laufen', 'Easy run'), hrize(T(`locker, Zone 2 – gestern ${hg} (hart), daher heute keine Qualität`, `easy, Zone 2 – ${hg} yesterday (hard), so no quality today`)) + easyPace(), { easy: true, afterHard: hg });
   else if (w.quality !== null && (!x.a || before(w.quality, 2)) && !x.bRace) add(w.quality, 'quality', x.phase === 'recover' || x.mPost ? T('Locker laufen', 'Easy run') : x.test ? T('Testlauf 5 km', 'Time trial 5 km') : T('Qualität', 'Quality'), x.mPost ? hrize(T(`locker, Zone 2 – Erholung nach ${x.mPost.name}`, `easy, Zone 2 – recovery after ${x.mPost.name}`)) + easyPace() : x.test ? T('nach 15 Min. Einlaufen 5 km so schnell, wie du gleichmäßig durchhalten kannst – danach unter Bestzeiten eintragen, dann passen die Tempos', 'after a 15 min warm-up run 5 km as fast as you can hold evenly – then enter it under Best times so the paces update') : weekKey(x) + (x.mPre ? T(` · etwas kürzer, nächste Woche ${x.mPre.name}`, ` · a little shorter, ${x.mPre.name} next week`) : ''), { easy: x.phase === 'recover' || !!x.mPost, test: !!x.test && x.phase !== 'recover' && !x.mPost });
   if (w.group !== null && (!x.a || before(w.group))) add(w.group, 'group', T('Laufgruppe', 'Running group'), hrize(x.a ? T('ganz locker, Zone 2', 'very easy, Zone 2') : T('locker, Zone 2', 'easy, Zone 2')) + easyPace());
   if (!x.a && !x.bLong && w.long !== null) {
     const sug = kmRound(x.long), own = x.noLong ? null : longSet[x.week] || null, lv = own || sug;
     const hl = x.noLong ? null : hardGymBefore(w.long, x.week);
-    add(w.long, 'long', x.noLong ? T('Locker oder frei', 'Easy or rest') : own ? T(`Longrun ${kmText(own)} km · selbst gesetzt`, `Long run ${kmText(own)} km · set by you`) : lv ? T(`Longrun ca. ${lv} km`, `Long run approx. ${lv} km`) : T('Longrun', 'Long run'), weekLongNote(x) + (hl ? T(` · gestern ${hl} (hart) – bewusst locker, notfalls kürzer`, ` · ${hl} yesterday (hard) – keep it truly easy, shorter if needed`) : ''), x.noLong ? {} : { km: lv || null, suggested: sug || null, own: !!own, week: x.week, afterHard: hl || undefined });
+    add(w.long, 'long', x.noLong ? T('Locker oder frei', 'Easy or rest') : own ? T(`Longrun ${kmText(own)} km · selbst gesetzt`, `Long run ${kmText(own)} km · set by you`) : lv ? T(`Longrun ca. ${lv} km`, `Long run approx. ${lv} km`) : T('Longrun', 'Long run'), weekLongNote(x) + (hl ? T(` · gestern ${hl} (hart) – bewusst locker, notfalls kürzer`, ` · ${hl} yesterday (hard) – keep it truly easy, shorter if needed`) : '') + (pr ? T(' · Schmerz-Check rot: kürzer und locker oder Pause', ' · pain check red: shorter and easy or rest') : ''), x.noLong ? {} : { km: lv || null, suggested: sug || null, own: !!own, week: x.week, afterHard: hl || undefined });
   }
   for (const d of strengthDays()) if (!x.a || before(d, 2)) add(d, 'strength', strengthTitle(d, addDays(x.week, dayIdx(d))), x.a ? T('leicht, keine schweren Beinübungen', 'light, no heavy leg exercises') : x.phase === 'taper' ? T('ohne schwere Beinübungen', 'without heavy leg exercises') : x.phase === 'recover' ? (x.k === 0 ? T('leicht, ohne schwere Beinübungen', 'light, without heavy leg exercises') : T('leicht', 'light')) : x.phase === 'spec' && isTop(x.target) ? T('halten: gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern', 'maintain: same weight, 1 set less per exercise, no increases') : '');
   // Weitere Einheiten: lockerer Lauf, zweite Qualität (die andere Einheit der Woche; in Erholung, Tapering und B-Rennwoche locker) oder anderes
@@ -2141,7 +2172,7 @@ function weekSchedule(x) {
     if (x.a && !before(e.d, e.type === 'quality' ? 2 : 1)) return;
     if (e.type === 'easy') add(e.d, 'easy', extraTitle(e), hrize(T('locker, Zone 2', 'easy, Zone 2')) + easyPace(), { key });
     else if (e.type === 'recovery') add(e.d, 'easy', extraTitle(e), recoveryDetail(), { key, recovery: true });
-    else if (e.type === 'quality') { const hq = hardGymBefore(e.d, x.week); if (['recover', 'taper'].includes(x.phase) || x.bRace || x.mPost || x.test || hq) add(e.d, 'quality2', e.name || T('Lockerer Lauf', 'Easy run'), hrize(hq ? T(`locker statt Tempo, Zone 2 – gestern ${hq} (hart)`, `easy instead of speed, Zone 2 – ${hq} yesterday (hard)`) : T('locker statt Tempo, Zone 2', 'easy instead of speed, Zone 2')) + easyPace(), { key, easy: true }); else add(e.d, 'quality2', e.name || T('Qualität 2', 'Quality 2'), weekKey(x, true), { key }); }
+    else if (e.type === 'quality') { const hq = hardGymBefore(e.d, x.week); if (['recover', 'taper'].includes(x.phase) || x.bRace || x.mPost || x.test || hq || pr) add(e.d, 'quality2', e.name || T('Lockerer Lauf', 'Easy run'), hrize(hq ? T(`locker statt Tempo, Zone 2 – gestern ${hq} (hart)`, `easy instead of speed, Zone 2 – ${hq} yesterday (hard)`) : T('locker statt Tempo, Zone 2', 'easy instead of speed, Zone 2')) + easyPace(), { key, easy: true }); else add(e.d, 'quality2', e.name || T('Qualität 2', 'Quality 2'), weekKey(x, true), { key }); }
     else add(e.d, 'extra', extraTitle(e), '', { key });
   });
   const skip = weekSkip[x.week] || [], wp = curWeekPlan(x.week), mv = weekMoves(x.week);
@@ -3038,6 +3069,20 @@ function runSuggest(p) {
   const k = runKindOf(p.item), last = runLog.filter(r => r.kind === k && r.date < p.day).at(-1);
   return last ? { km: last.km, why: T('wie letztes Mal', 'like last time') } : null;
 }
+// Schmerz-Check auf der Startseite: Lauf von gestern oder vorgestern ohne Morgenwert → nachfragen; sonst bei Gelb/Rot der Hinweis
+function painPending() {
+  if (!profile.week.painCheck || !mod('laufen')) return null;
+  const today = localDay();
+  return runLog.filter(r => r.date >= addDays(today, -2) && r.date < today && !painOk(r.painAm)).at(-1) || null;
+}
+function painCard() {
+  const r = painPending(), st = painStatus();
+  if (r) return `<div class="scard" id="paincard"><p class="skicker">${T('Schmerz-Check', 'Pain check')} · ${T('Lauf', 'run')} ${esc(agoText(r.date))} · ${esc(kmText(r.km))} km</p><p class="tiny">${esc(PAIN_SCALE())}</p>
+    <div class="sres2"><span><label for="painmax">${T('Nach dem Lauf (höchster Wert)', 'After the run (highest)')}</label>${painSel('painmax', painOk(r.pain) ? r.pain : 0)}</span><span><label for="painam">${T('Heute Morgen', 'This morning')}</label>${painSel('painam', 0)}</span></div>
+    <div class="sresact"><button type="button" class="btn small" data-painnone="${esc(r.id)}">${T('Keine Schmerzen', 'No pain')}</button><button type="button" class="btn small primary" data-painsave="${esc(r.id)}">${T('Speichern', 'Save')}</button></div></div>`;
+  if (st && st.level !== 'green' && mod('laufen')) return `<div class="scard" id="painstatus"><p class="skicker">${T('Schmerz-Check', 'Pain check')} · <b class="${st.level === 'red' ? 'painred' : 'painyellow'}">${st.level === 'red' ? T('rot', 'red') : T('gelb', 'yellow')}</b></p><p class="tiny">${esc(painText(st))}</p></div>`;
+  return '';
+}
 function runCard(p, i = 0) {
   const it = p.item, s = sfx(i), today = p.day === localDay(), when = dayLabel(p.day), ref = `${p.day}|${it.key}`;
   const kind = runKindOf(it), kinds = RUN_KIND_LABEL();
@@ -3259,7 +3304,7 @@ function renderStart() {
   const lt = logToday && items.find(it => it.key === logToday && RUN(it));
   const lp = logPick && plannedRunsOn(logPick.day).find(it => it.key === logPick.key);
   const syncPause = autoOn() && autoPaused ? `<div class="scard" id="syncresume"><div class="srowt">${startIcon('mehr')}<span class="txt"><b>${T('Sync pausiert', 'Sync paused')}</b><small>${T('Der Browser fragt wieder nach dem Zugriff auf die Sync-Datei.', 'The browser asks for access to the sync file again.')}</small></span><button type="button" class="btn small primary sgo" data-syncresume>${T('Fortsetzen', 'Resume')}</button></div></div>` : '';
-  $('startcontent').innerHTML = `${syncPause}${startFeedback ? feedbackCard(startFeedback) : ''}${lt ? runCard({ day: today, item: lt }, 90) : lp ? runCard({ day: logPick.day, item: lp }, 91) : ''}<div class="scard"><p class="skicker">${T('Heute dran', 'On today')}${items.deload ? ` · <b>${T('Entlastungswoche', 'Deload week')}</b>` : ''}</p>${rows}${addCtl(items)}</div>${pendingHtml()}
+  $('startcontent').innerHTML = `${syncPause}${startFeedback ? feedbackCard(startFeedback) : ''}${painCard()}${lt ? runCard({ day: today, item: lt }, 90) : lp ? runCard({ day: logPick.day, item: lp }, 91) : ''}<div class="scard"><p class="skicker">${T('Heute dran', 'On today')}${items.deload ? ` · <b>${T('Entlastungswoche', 'Deload week')}</b>` : ''}</p>${rows}${addCtl(items)}</div>${pendingHtml()}
     ${racePlanCard()}${adventCard()}<div class="scard"><p class="skicker">${T('Diese Woche', 'This week')}</p>${weekStrip()}<div class="sweek">${week.map(([l, v, b]) => `<div><small>${esc(l)}</small><b>${esc(v)}</b>${b}</div>`).join('')}</div>${yearCard()}</div>${readyCard()}
     <button type="button" class="scard smorerow" data-go="mehr">${startIcon('mehr')}<span class="txt"><b>${T('Mehr', 'More')}</b><small>${esc(T('Neuigkeiten, Sync, Daten', 'News, sync, data') + ' · ' + bTxt)}</small></span><span class="chev"></span></button>`;
 }
@@ -3302,6 +3347,13 @@ $('startcontent').addEventListener('click', e => {
   if (lr) { setLong(lr.dataset.longreset, null); longEdit = false; renderStart(); toast(T(`Wieder der Vorschlag: ${kmText(Number(lr.dataset.sug))} km.`, `Back to the suggestion: ${kmText(Number(lr.dataset.sug))} km.`)); return; }
   const lg = e.target.closest('[data-logtoday]'); if (lg) { logToday = lg.dataset.logtoday; renderStart(); window.scrollTo(0, 0); const f = $('srunkm-90'); if (f) f.focus(); return; }
   if (e.target.closest('[data-logcancel]')) { logToday = null; logPick = null; renderStart(); return; }
+  const pn = e.target.closest('[data-painnone], [data-painsave]');
+  if (pn) {
+    const r = runLog.find(x => x.id === (pn.dataset.painnone || pn.dataset.painsave)); if (!r) return;
+    const v = id => { const n = Number($(id).value); return painOk(n) ? n : 0; };
+    Object.assign(r, pn.dataset.painnone ? { pain: 0, painAm: 0 } : { pain: v('painmax'), painAm: v('painam') }); persistRunLog();
+    renderStart(); toast(painText(painStatus())); return;
+  }
   const sm = e.target.closest('[data-startmob]'); if (sm) { const x = MOBILITY.routines[Number(sm.dataset.startmob)]; if (x) startRoutine('Mobility · ' + x.title, x.steps, () => { logMobility(x.title); renderStart(); }); return; }
   const sd = e.target.closest('[data-stripday]'); if (sd) { stripDay = stripDay === sd.dataset.stripday ? null : sd.dataset.stripday; renderStart(); return; }
   const lk = e.target.closest('[data-logpick]'); if (lk) { const [day, key] = lk.dataset.logpick.split('|'); if (day === localDay()) logToday = key; else logPick = { day, key }; renderStart(); window.scrollTo(0, 0); return; }
@@ -3434,7 +3486,8 @@ function renderPlan() {
     $('runcontent').insertAdjacentHTML('beforeend', renderPaces());
     return;
   }
-  $('runcontent').innerHTML = ask + (S.warn.length ? S.warn.map(w => `<div class="alert due">${esc(w)}</div>`).join('') : '') + (S.note.length ? S.note.map(w => `<div class="alert planmix">${esc(w)}</div>`).join('') : '') + renderPlanWeek(S) + renderPaces() + renderPlanSeason(S) + `<p class="footer">${esc(SEASON.note)}</p>`;
+  const pst = painStatus(), painAlert = pst && pst.level !== 'green' ? `<div class="alert due" id="painplan">${esc(painText(pst))}</div>` : '';
+  $('runcontent').innerHTML = ask + painAlert + (S.warn.length ? S.warn.map(w => `<div class="alert due">${esc(w)}</div>`).join('') : '') + (S.note.length ? S.note.map(w => `<div class="alert planmix">${esc(w)}</div>`).join('') : '') + renderPlanWeek(S) + renderPaces() + renderPlanSeason(S) + `<p class="footer">${esc(SEASON.note)}</p>`;
 }
 
 /* ---------- Sync zwischen Geräten über eine Datei (iCloud Drive, Google Drive, OneDrive, Dropbox …) ----------
@@ -3920,7 +3973,7 @@ function importBackup(file) {
       for (const e of rw) if (!have.has(e.week)) { runWeeks.push(Object.assign(extraKeys(e, ['week', 'km', 'long']), { week: e.week, km: e.km ?? null, long: e.long ?? null })); have.add(e.week); addedR++; }
       runWeeks.sort((a, b) => a.week.localeCompare(b.week));
       const runIds = new Set(runLog.map(e => e.id)); let addedL = 0;
-      for (const e of rl) if (!runIds.has(e.id)) { runLog.push(Object.assign(extraKeys(e, ['id', 'date', 'km', 'sec', 'hr', 'kind', 'reps']), { id: e.id, date: e.date, km: e.km }, runExtra(e))); runIds.add(e.id); addedL++; }
+      for (const e of rl) if (!runIds.has(e.id)) { runLog.push(Object.assign(extraKeys(e, ['id', 'date', 'km', 'sec', 'hr', 'kind', 'reps', 'pain', 'painAm']), { id: e.id, date: e.date, km: e.km }, runExtra(e))); runIds.add(e.id); addedL++; }
       runLog.sort((a, b) => a.date.localeCompare(b.date));
       const raceIds = new Set(races.map(e => e.id)); let addedC = 0;
       for (const e of rc) if (!raceIds.has(e.id)) { races.push(Object.assign(extraKeys(e, ['id', 'name', 'date', 'dist', 'prio', 'goal', 'km', 'fmt', 'dns', 'level']), { id: e.id, name: e.name, date: e.date, dist: e.dist, prio: e.prio, goal: e.goal ?? null, km: e.km ?? null }, ...['fmt', 'dns', 'level'].filter(k => e[k] !== undefined).map(k => ({ [k]: e[k] })))); raceIds.add(e.id); addedC++; }

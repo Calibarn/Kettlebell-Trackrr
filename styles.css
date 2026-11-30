@@ -543,6 +543,7 @@ html[data-os=android] .infoi{border-color:var(--accent-ink);color:var(--accent-i
 .sfb .sresact{display:flex;justify-content:flex-end;padding-bottom:12px}
 .chkok{color:var(--accent-ink)}
 .chkwarn{color:var(--orange)}
+.painred{color:var(--red)}.painyellow{color:var(--orange)}
 /* Startseite: zwei Knöpfe übereinander (Details, Eintragen); Kicker mit „vor N Tagen“ */
 .sbtns{display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .skicker .sago{color:var(--orange);font-weight:700}
