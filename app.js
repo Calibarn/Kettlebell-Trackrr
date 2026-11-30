@@ -19,9 +19,19 @@ function loadList(key, valid) {
   let raw = null; try { raw = localStorage.getItem(key); } catch (e) { }
   if (raw === null) return { ok: [], keep: [] };
   try { const v = JSON.parse(raw); if (!Array.isArray(v)) throw Error('kein Array'); return { ok: v.filter(valid), keep: v.filter(x => !valid(x)) }; }
-  catch (e) { try { localStorage.setItem(key + '-unlesbar-' + Date.now(), raw); } catch (_) { } loadIssues.push(key); return { ok: [], keep: [] }; }
+  catch (e) { quarantine(key, raw); loadIssues.push(key); return { ok: [], keep: [] }; }
 }
-function load(k, def) { try { const raw = localStorage.getItem(k); if (raw === null) return def; const v = JSON.parse(raw); return v === null || v === undefined ? def : v; } catch (e) { return def; } }
+// Unlesbare Daten separat aufbewahren (ab 1.15): gleicher Inhalt nur einmal, höchstens 3 Kopien je Schlüssel – vorher bei jedem Start eine neue
+function quarantine(key, raw) {
+  try {
+    const pre = key + '-unlesbar-', keys = Object.keys(localStorage).filter(k => k.startsWith(pre)).sort();
+    if (keys.some(k => localStorage.getItem(k) === raw)) return;
+    while (keys.length >= 3) localStorage.removeItem(keys.shift());
+    localStorage.setItem(pre + Date.now(), raw);
+  } catch (e) { }
+}
+// Einzelwerte: unlesbar → Standardwert, aber die Rohdaten bleiben als Kopie erhalten (ab 1.15; vorher still überschrieben)
+function load(k, def) { let raw = null; try { raw = localStorage.getItem(k); if (raw === null) return def; const v = JSON.parse(raw); return v === null || v === undefined ? def : v; } catch (e) { if (raw !== null) { quarantine(k, raw); if (!loadIssues.includes(k)) loadIssues.push(k); } return def; } }
 const listSeen = {}; // je Liste der Stand im Browser, den dieser Tab zuletzt gelesen oder geschrieben hat
 let syncHook = null; // wird vom Geräte-Sync gesetzt und erfährt so jede Änderung
 let wiping = false;  // Werkseinstellung läuft: nichts mehr speichern (auch nicht beim Schließen der Seite)
@@ -88,7 +98,15 @@ function normExtras(wk) {
   const raw = Array.isArray(wk.extras) ? wk.extras : isWd(wk.extraDay) ? [{ d: wk.extraDay, type: 'other', name: wk.extraName }] : [];
   return raw.filter(e => isObj(e) && isWd(e.d)).slice(0, 4).map(e => ({ d: e.d, type: EXTRA_TYPES.includes(e.type) ? e.type : 'other', name: typeof e.name === 'string' ? e.name.slice(0, 30) : '' }));
 }
+// ab 1.15: unbekannte Felder (z. B. von einer neueren Version) auch in hr, kit und week behalten – vorher gingen sie beim ersten Speichern
+// verloren. Ersetzte Altfelder (extraDay/extraName bis 1.0) bleiben weg.
+const PROFILE_OLD = new Set(['extraDay', 'extraName']);
 function normProfile(p) {
+  const out = normProfileCore(p);
+  if (isObj(p)) for (const k of ['hr', 'kit', 'week']) if (isObj(p[k]) && isObj(out[k])) for (const [f, v] of Object.entries(p[k])) if (!(f in out[k]) && !PROFILE_OLD.has(f)) out[k][f] = v;
+  return out;
+}
+function normProfileCore(p) {
   p = isObj(p) ? p : {}; const d = PROFILE_DEFAULT;
   const hr = isObj(p.hr) ? p.hr : {}, kit = isObj(p.kit) ? p.kit : {}, wk = isObj(p.week) ? p.week : {};
   // Gewichte in 0,5-kg-Schritten (Kettlebells; Kurzhanteln je Hantel)
@@ -136,7 +154,7 @@ const profileExtra = isObj(profileRaw) ? Object.fromEntries(Object.entries(profi
 const LEGACY_KIT = { kb: [KB_DEFAULT], kbDefault: KB_DEFAULT, bands: [10, 20, 30] };
 const kitMissing = !(isObj(profileRaw) && isObj(profileRaw.kit)), hadData = (() => { try { return [KEYS.entries, KEYS.gear, KEYS.choice, KEYS.plan, KEYS.session].some(k => localStorage.getItem(k) !== null); } catch (e) { return false; } })();
 let profile = normProfile(kitMissing && hadData ? Object.assign({}, profileRaw, { kit: LEGACY_KIT }) : profileRaw);
-function persistProfile() { profile = normProfile(profile); if (!store(KEYS.profile, Object.assign({}, profileExtra, profile))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); }
+function persistProfile() { profile = normProfile(profile); if (!store(KEYS.profile, Object.assign({}, profileExtra, profile))) saveFail(); }
 if (kitMissing && hadData) persistProfile();
 // Bänder: einzeln und je zwei kombiniert (z. B. „10+30“)
 function bandOptions() {
@@ -244,14 +262,18 @@ const dbText = (kg, pair) => pair ? T(`Kurzhanteln 2 × ${kgText(kg)} kg`, `Dumb
 const cfgText = c => !c ? '' : c === 'bw' ? T('Körpergewicht', 'Body weight') : /^bw:(leicht|schwer)$/.test(c) ? T('Körpergewicht', 'Body weight') + ' · ' + LVL_LABEL[c.slice(3)] : c.startsWith('kb:') || c.startsWith('db:') ? kgText(c.slice(3)) + ' kg' : c.startsWith('band:') ? bandLabel(c.slice(5)) : c;
 
 /* ---------- Einträge & Vergleichbarkeit ---------- */
+const strList = a => a === undefined || (Array.isArray(a) && a.every(x => typeof x === 'string'));
 function validEntry(e) {
-  if (!isObj(e) || !Object.prototype.hasOwnProperty.call(PLANS, e.plan) || typeof e.date !== 'string' || !Number.isInteger(e.total) || e.total < 0 || e.total >= 10000) return false;
-  if (e.mode === 'sets') return e.v >= 3 ? Array.isArray(e.sets) && e.sets.every(Array.isArray) : isObj(e.sets);
+  if (!isObj(e) || !Object.prototype.hasOwnProperty.call(PLANS, e.plan) || !isDay(e.date) || !Number.isInteger(e.total) || e.total < 0 || e.total >= 10000) return false;
+  if (e.mode !== undefined && !['sets', 'tabata', 'emom'].includes(e.mode)) return false;
+  if (!strList(e.cfg) || !strList(e.names) || !strList(e.stages) || (e.at !== undefined && typeof e.at !== 'string')) return false;
+  if ((e.mode === 'tabata' || e.mode === 'emom') && e.of !== undefined && !(Number.isInteger(e.of) && e.of > 0 && e.of < 1000)) return false;
+  if (e.mode === 'sets') return e.v >= 3 ? Array.isArray(e.sets) && e.sets.every(r => Array.isArray(r) && r.every(v => v === null || (typeof v === 'number' && Number.isFinite(v)))) : isObj(e.sets);
   return true;
 }
 const entriesLoaded = loadList(KEYS.entries, validEntry);
 let saved = entriesLoaded.ok; const savedKeep = entriesLoaded.keep;
-function persistEntries() { if (!store(KEYS.entries, saved.concat(savedKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
+function persistEntries() { const ok = store(KEYS.entries, saved.concat(savedKeep)); if (!ok) saveFail(); renderBackupBanner(); return ok; }
 function entryCount(e) { if (e.v >= 3 && Array.isArray(e.cfg)) return e.cfg.length; return Number.isInteger(e.exerciseCount) && e.exerciseCount > 0 ? e.exerciseCount : (e.plan === 'wed' ? 11 : e.plan === 'sun' ? 6 : 7); }
 function legacyCfg(e) {
   const w = n => { const v = e.weights && e.weights[n], x = Number(v); return v !== undefined && v !== null && Number.isFinite(x) ? x : KB_DEFAULT; };
@@ -554,7 +576,13 @@ function saveSession(date, opts = {}) {
   }
   if (manual) entry.manual = true;
   const sig = entrySig(entry), prev = saved.filter(e => e.plan === entry.plan && entrySig(e) === sig);
-  saved.push(entry); persistEntries();
+  saved.push(entry); const ok = persistEntries();
+  if (!ok) {
+    // ab 1.15: nicht „Gespeichert“ melden und die laufende Einheit nicht verwerfen – sie bleibt offen und lässt sich später speichern
+    saved.pop(); renderAll();
+    alert(T('Speichern fehlgeschlagen – der Speicher des Browsers ist voll. Die Einheit bleibt offen: Exportiere unter Mehr → Daten ein Backup, lösche alte Daten oder andere Seiten-Daten dieser Adresse und speichere dann noch einmal.', 'Saving failed – the browser storage is full. The session stays open: export a backup under More → Data, delete old data or other site data for this address and then save again.'));
+    return false;
+  }
   if (!manual) { sessionSaved = true; running = false; timed = null; emom = null; keepAwake(false); }
   if (isSets()) runReps = emptyReps(plan);
   persistSession(); renderAll();
@@ -635,7 +663,9 @@ function strengthHold() {
 
 /* ---------- Darstellung ---------- */
 let toastTimer = null;
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('act'); undoFn = null; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200); }
+let failUntil = 0;
+function saveFail() { const el = $('toast'); failUntil = 0; toast(T('Speichern im Browser nicht möglich – Speicher voll? Bitte jetzt unter Mehr → Daten ein Backup exportieren.', 'Saving in the browser failed – storage full? Please export a backup now under More → Data.')); failUntil = Date.now() + 6000; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 6000); }
+function toast(t) { if (Date.now() < failUntil) return; const el = $('toast'); el.textContent = t; el.classList.remove('act'); undoFn = null; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200); }
 // Löschen ohne Rückfrage, dafür ein paar Sekunden „Rückgängig“ im Hinweis (wie in Mail-Apps)
 let undoFn = null;
 function toastUndo(t, undo) {
@@ -910,7 +940,7 @@ function renderManual() {
 function validWaist(e) { return isObj(e) && typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && typeof e.cm === 'number' && Number.isFinite(e.cm) && e.cm >= 40 && e.cm <= 250; }
 const waistLoaded = loadList(KEYS.waist, validWaist);
 let waist = waistLoaded.ok; const waistKeep = waistLoaded.keep;
-function persistWaist() { if (!store(KEYS.waist, waist.concat(waistKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
+function persistWaist() { if (!store(KEYS.waist, waist.concat(waistKeep))) saveFail(); renderBackupBanner(); }
 const waistSorted = () => [...waist].sort((a, b) => a.date.localeCompare(b.date));
 // Körpermaße: Gewicht und Bauchumfang werden getrennt gespeichert, aber gemeinsam angezeigt und eingetragen
 function renderWaist() { renderMeasures(); }
@@ -934,21 +964,23 @@ const weightLoaded = loadList(KEYS.weight, validWeight);
 const validVo2 = e => isObj(e) && isDay(e.date) && typeof e.v === 'number' && Number.isFinite(e.v) && e.v >= 10 && e.v <= 95;
 const vo2Loaded = loadList(KEYS.vo2, validVo2);
 let vo2s = vo2Loaded.ok.sort((a, b) => a.date.localeCompare(b.date)); const vo2Keep = vo2Loaded.keep;
-function persistVo2() { vo2s.sort((a, b) => a.date.localeCompare(b.date)); if (!store(KEYS.vo2, vo2s.concat(vo2Keep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); }
+function persistVo2() { vo2s.sort((a, b) => a.date.localeCompare(b.date)); if (!store(KEYS.vo2, vo2s.concat(vo2Keep))) saveFail(); }
 let weights = weightLoaded.ok; const weightKeep = weightLoaded.keep;
 // Version kbt-v23 bis v27 hielt gespeicherte Gewichte beim Laden fälschlich für unlesbar und legte sie unter
 // „…-unlesbar-…“ ab. Diese Kopien zurückholen (vorhandene Tage bleiben) und danach entfernen.
 (() => {
   let keys = []; try { keys = Object.keys(localStorage).filter(k => k.startsWith(KEYS.weight + '-unlesbar-')); } catch (e) { return; }
   if (!keys.length) return;
-  const have = new Set(weights.map(e => e.date)); let n = 0;
+  const have = new Set(weights.map(e => e.date)), read = []; let n = 0;
   for (const k of keys) { let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
-    if (Array.isArray(v)) for (const e of v) if (validWeight(e) && !have.has(e.date)) { weights.push({ date: e.date, kg: e.kg }); have.add(e.date); n++; } }
+    if (!Array.isArray(v)) continue; read.push(k);
+    for (const e of v) if (validWeight(e) && !have.has(e.date)) { weights.push({ date: e.date, kg: e.kg }); have.add(e.date); n++; } }
+  if (!read.length) return;
   weights.sort((a, b) => a.date.localeCompare(b.date));
-  if (store(KEYS.weight, weights.concat(weightKeep))) for (const k of keys) try { localStorage.removeItem(k); } catch (e) { }
+  if (store(KEYS.weight, weights.concat(weightKeep))) for (const k of read) try { localStorage.removeItem(k); } catch (e) { }
   const i = loadIssues.indexOf(KEYS.weight); if (i >= 0 && n) loadIssues.splice(i, 1);
 })();
-function persistWeight() { weights.sort((a, b) => a.date.localeCompare(b.date)); if (!store(KEYS.weight, weights.concat(weightKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
+function persistWeight() { weights.sort((a, b) => a.date.localeCompare(b.date)); if (!store(KEYS.weight, weights.concat(weightKeep))) saveFail(); renderBackupBanner(); }
 weights.sort((a, b) => a.date.localeCompare(b.date));
 const kgOne = v => NUM1F.format(Number(v));
 // Ø Veränderung pro Woche: erster und letzter Wert der letzten 28 Tage, mindestens 7 Tage auseinander
@@ -1237,8 +1269,8 @@ const validRunWeek = e => isObj(e) && isDay(e.week) && okKm(e.km) && okKm(e.long
 const validRun = e => isObj(e) && typeof e.id === 'string' && isDay(e.date) && typeof e.km === 'number' && Number.isFinite(e.km) && e.km > 0 && e.km <= 300;
 const runWeeksLoaded = loadList(KEYS.runweeks, validRunWeek), runLogLoaded = loadList(KEYS.runlog, validRun);
 let runWeeks = runWeeksLoaded.ok, runLog = runLogLoaded.ok; const runWeeksKeep = runWeeksLoaded.keep, runLogKeep = runLogLoaded.keep;
-function persistRunWeeks() { if (!store(KEYS.runweeks, runWeeks.concat(runWeeksKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
-function persistRunLog() { if (!store(KEYS.runlog, runLog.concat(runLogKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
+function persistRunWeeks() { if (!store(KEYS.runweeks, runWeeks.concat(runWeeksKeep))) saveFail(); renderBackupBanner(); }
+function persistRunLog() { if (!store(KEYS.runlog, runLog.concat(runLogKeep))) saveFail(); renderBackupBanner(); }
 /* Rennen füllen Lücken im Umfang: ein Ergebnis (Bestzeiten, Wings for Life, Pace-Race-Level) zählt als Lauf an Tagen ohne eingetragenen Lauf.
    Nur ab dem ersten eingetragenen Lauf bzw. der ersten Wochensumme (davor wäre die Woche unvollständig) und nicht in Wochen, die über ihre
    Wochensumme zählen (die enthält das Rennen schon). Nichts wird gespeichert: ein später eingetragener Lauf am selben Tag ersetzt das Rennen. */
@@ -1712,7 +1744,7 @@ const planPrio = r => r.prio === 'A' && !isTop(r) && inTopBlock(r) ? 'M' : r.pri
 // je Jahr nur ein Highlight – bleiben nach Import oder Sync zwei übrig, gilt das frühere
 function oneTopPerYear() { const seen = new Set(); for (const r of races) if (r.top !== undefined) { const y = r.date.slice(0, 4); if (!isTop(r) || seen.has(y)) delete r.top; else seen.add(y); } }
 const sortRaces = () => races.sort((a, b) => a.date.localeCompare(b.date) || (PRIO_RANK[a.prio] ?? 9) - (PRIO_RANK[b.prio] ?? 9));
-function persistRaces() { sortRaces(); oneTopPerYear(); if (!store(KEYS.races, races.concat(racesKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
+function persistRaces() { sortRaces(); oneTopPerYear(); if (!store(KEYS.races, races.concat(racesKeep))) saveFail(); renderBackupBanner(); }
 sortRaces(); oneTopPerYear();
 // Zeit in drei Feldern (Std/Min/Sek): auf dem iPhone reicht der Ziffernblock, der hat keinen Doppelpunkt
 function timeFields(id, sec, label) {
@@ -2536,7 +2568,7 @@ const validResult = e => isObj(e) && typeof e.id === 'string' && isDay(e.date) &
   && (e.name === undefined || (typeof e.name === 'string' && e.name.length <= 60)) && (e.trail === undefined || e.trail === true);
 const resultsLoaded = loadList(KEYS.results, validResult);
 let results = resultsLoaded.ok; const resultsKeep = resultsLoaded.keep;
-function persistResults() { results.sort((a, b) => a.date.localeCompare(b.date) || a.time - b.time); if (!store(KEYS.results, results.concat(resultsKeep))) toast(T('Speichern im Browser nicht möglich – bitte Backup exportieren.', 'Saving in the browser failed – please export a backup.')); renderBackupBanner(); }
+function persistResults() { results.sort((a, b) => a.date.localeCompare(b.date) || a.time - b.time); if (!store(KEYS.results, results.concat(resultsKeep))) saveFail(); renderBackupBanner(); }
 results.sort((a, b) => a.date.localeCompare(b.date) || a.time - b.time);
 // Gruppe: Standarddistanz oder eigene km (auf 0,1 km)
 const resultGroup = r => r.trail ? 'tr' + Math.round(r.km * 10) / 10 : r.dist || 'km' + Math.round(r.km * 10) / 10; // Trail: eigene Gruppe je km
@@ -2660,17 +2692,17 @@ function bestPrefill(id) {
 /* ---------- Startseite „Heute“: beim Öffnen der App, ohne untere Leiste ----------
    Oben offene Einträge und was heute dran ist (mit Start), darunter die Woche (mit Jahresziel), „Rennbereit?“ und „Mehr“. Die Bereiche über die Leiste. */
 // Mobility: bis zum Ende geführte Routinen zählen für die Woche (nur Datum und Titel)
-const normMobLog = v => Array.isArray(v) ? v.filter(e => isObj(e) && isDay(e.d) && typeof e.t === 'string').map(e => ({ d: e.d, t: e.t.slice(0, 60) })).slice(-120) : [];
+const normMobLog = v => Array.isArray(v) ? v.filter(e => isObj(e) && isDay(e.d) && typeof e.t === 'string').map(e => ({ d: e.d, t: e.t.slice(0, 60) })).sort((a, b) => a.d.localeCompare(b.d)).slice(-2000) : [];
 const getMobLog = () => normMobLog(load(KEYS.moblog, []));
 const putMobLog = v => store(KEYS.moblog, normMobLog(v));
 // Kurs-/Gym-Tage abhaken (z. B. Blaze): Tag + Name, zählt in der Woche als Kraft-Einheit
-const normGymLog = v => Array.isArray(v) ? v.filter(e => isObj(e) && isDay(e.d) && typeof e.n === 'string').map(e => ({ d: e.d, n: e.n.slice(0, 30) })).slice(-200) : [];
+const normGymLog = v => Array.isArray(v) ? v.filter(e => isObj(e) && isDay(e.d) && typeof e.n === 'string').map(e => ({ d: e.d, n: e.n.slice(0, 30) })).sort((a, b) => a.d.localeCompare(b.d)).slice(-2000) : [];
 const getGymLog = () => normGymLog(load(KEYS.gymlog, []));
 const putGymLog = v => store(KEYS.gymlog, normGymLog(v));
 const gymDone = d => getGymLog().some(e => e.d === d);
 /* Sauna (ab 1.7, Mobility → Recovery): ein Eintrag je Tag { d, g? } mit optional der Anzahl Gänge (1–6), im Backup und Sync.
    Sauna-Tage aus Profil → Trainingswoche stehen in „Heute dran“ – mit einem Hinweis passend zum Training (saunaHint). */
-const normSaunaLog = v => { if (!Array.isArray(v)) return []; const m = new Map(); for (const e of v) if (isObj(e) && isDay(e.d)) m.set(e.d, Object.assign({ d: e.d }, Number.isInteger(e.g) && e.g >= 1 && e.g <= 6 ? { g: e.g } : {})); return [...m.values()].sort((a, b) => a.d.localeCompare(b.d)).slice(-400); };
+const normSaunaLog = v => { if (!Array.isArray(v)) return []; const m = new Map(); for (const e of v) if (isObj(e) && isDay(e.d)) m.set(e.d, Object.assign({ d: e.d }, Number.isInteger(e.g) && e.g >= 1 && e.g <= 6 ? { g: e.g } : {})); return [...m.values()].sort((a, b) => a.d.localeCompare(b.d)).slice(-2000); };
 const getSaunaLog = () => normSaunaLog(load(KEYS.saunalog, []));
 const putSaunaLog = v => store(KEYS.saunalog, normSaunaLog(v));
 const saunaOn = d => getSaunaLog().find(e => e.d === d) || null;
@@ -4020,11 +4052,11 @@ function exportCsv() {
   const rows = saved.slice().sort((a, b) => a.date.localeCompare(b.date)).map(e => {
     const cmp = comparable(e) ? T('ja', 'yes') : T('nein', 'no'), tail = [rpeOf(e) ?? '', typeof e.note === 'string' ? e.note : ''];
     if (e.mode === 'sets') {
-      const det = e.v >= 3 ? e.sets.map((r, i) => `${e.names[i]}${e.stages && e.stages[i] ? ' (' + e.stages[i] + ')' : ''} ${cfgText(e.cfg[i])}: ${r.map(v => v ?? '-').join('/')}`).join(' | ') : resultText(e);
+      const det = e.v >= 3 ? e.sets.map((r, i) => `${(e.names || [])[i] || '?'}${e.stages && e.stages[i] ? ' (' + e.stages[i] + ')' : ''} ${cfgText((e.cfg || [])[i])}: ${r.map(v => v ?? '-').join('/')}`).join(' | ') : resultText(e);
       return [e.date, PLANS[e.plan].short, '', '', e.total, cmp, det, ...tail];
     }
     if (e.mode === 'tabata' || e.mode === 'emom') return [e.date, PLANS[e.plan].short, '', '', e.total, cmp, resultText(e) + ' | ' + (e.names || []).join(' | '), ...tail];
-    const n = entryCount(e), det = e.v >= 3 ? e.names.map((nm, i) => `${nm} ${cfgText(e.cfg[i])}`).join(' | ') : '';
+    const n = entryCount(e), det = e.v >= 3 ? (e.names || []).map((nm, i) => `${nm} ${cfgText((e.cfg || [])[i])}`).join(' | ') : '';
     return [e.date, PLANS[e.plan].short, Math.floor(e.total / n), e.total % n, e.total, cmp, det, ...tail];
   });
   // Freitext nie als Formel interpretieren lassen (Tabellenprogramme)
@@ -4089,8 +4121,11 @@ function renderBackupBanner() {
   // Wer den Sync nutzt, bekommt die Sync-Datei angeboten – mit dem gemerkten Ort, wohin sie gehört
   let sync = false; try { sync = !!(syncMeta.lastSave || syncMeta.place); } catch (e) { } // syncMeta gibt es erst nach dem Laden
   if (due) html += `<div class="banner"><span class="bicon">💾</span><span>${last ? T(`Letzte Sicherung am ${dateGerman(last)}.`, `Last backup on ${dateGerman(last)}.`) : T('Noch keine Sicherung.', 'No backup yet.')} ${sync ? (syncMeta.place ? T(`Sync-Datei speichern nach „${esc(syncMeta.place)}“.`, `Save the sync file to “${esc(syncMeta.place)}”.`) : T('Sync-Datei speichern.', 'Save the sync file.')) : T('Die Daten liegen nur auf diesem Gerät.', 'The data is only on this device.')}</span><button class="btn small primary" type="button" id="${sync ? 'syncnow' : 'backupnow'}">${sync ? T('Sync', 'Sync') : T('Sichern', 'Back up')}</button></div>`;
+  // ab 1.15: Speicher fast voll (der Browser gibt einer Adresse etwa 5 Mio. Zeichen – geteilt mit anderen Seiten unter derselben Adresse)
+  const used = storageChars(); if (used > 4e6) html += `<div class="banner" id="storagefull"><span class="bicon">⚠️</span><span>${T(`Der Speicher des Browsers ist fast voll (ca. ${Math.round(used / 5e4)} %). Bitte jetzt ein Backup exportieren – sonst kann Speichern fehlschlagen.`, `The browser storage is almost full (approx. ${Math.round(used / 5e4)} %). Please export a backup now – otherwise saving may fail.`)}</span></div>`;
   $('banners').innerHTML = html;
 }
+function storageChars() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { } return n; }
 // Im Handy-Browser (nicht als App geöffnet) dauerhaft ganz oben in jedem Bereich: Hinweis zum Installieren mit Link zur Anleitung.
 // Nicht wegklickbar – im Browser drohen getrennte bzw. gelöschte Daten. Während eines laufenden Trainings ausgeblendet.
 function renderInstallBar() {
@@ -4715,7 +4750,9 @@ $('syncload').addEventListener('click', syncLoad);
 $('syncfile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = () => syncApply(r.result); r.readAsText(f); });
 $('syncstatus').addEventListener('click', e => { if (e.target.id === 'syncforget') { syncMeta.auto = false; autoPaused = false; syncSaveMeta(); handleSet(null).then(() => { renderSyncStatus(); renderSyncAuto(); }); } }); // ohne Datei kein automatischer Abgleich
 window.addEventListener('pagehide', () => { clearTimeout(syncTimer); syncTrack(); });
-renderAll(); renderWaist(); renderWeight(); renderProfile(); renderStorageInfo(); renderRun(); renderSyncStatus(); renderNotesRows();
+// ab 1.15: ein Fehler beim ersten Darstellen legt den Start nicht mehr lahm – Timer, Startseite und Service Worker laufen trotzdem an
+const safeRun = (f, what) => { try { f(); } catch (e) { logError(e && e.message, 'Start ' + what, e && e.stack); } };
+for (const [f, n] of [[renderAll, 'renderAll'], [renderWaist, 'renderWaist'], [renderWeight, 'renderWeight'], [renderProfile, 'renderProfile'], [renderStorageInfo, 'renderStorageInfo'], [renderRun, 'renderRun'], [renderSyncStatus, 'renderSyncStatus'], [renderNotesRows, 'renderNotesRows']]) safeRun(f, n);
 // Startbildschirm: keine Ladeanzeige – weg, sobald die App bereit ist, aber mindestens SPLASH_MS ab Start, damit er nicht nur flackert. Antippen blendet sofort aus.
 const SPLASH_MS = 600, splashLeft = (() => {
   const s = $('splash'); if (!s) return () => 0;
@@ -4805,7 +4842,7 @@ if (setupWanted()) setTimeout(() => { if (!document.querySelector('dialog[open]'
 else if (CHANGELOG.length && notesOpt.auto !== false && notesOpt.seen !== noteStamp(CHANGELOG[0])) setTimeout(() => { if (!document.querySelector('dialog[open]')) openNotes(false); }, splashLeft() + 300); renderMobility();
 // Beim Öffnen immer die Startseite – außer ein Training läuft (dann direkt zum Timer). Tests können das abschalten.
 if (sessionActive()) area = 'kraft'; else if (!window.__kbtNoStart) area = 'start';
-showArea(area, false);
+safeRun(() => showArea(area, false), 'showArea');
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) || document.documentElement.dataset.os === 'ios') $('savefilehint').textContent = T('Öffnet „Teilen“ → „In Dateien sichern“', 'Opens “Share” → “Save to Files”');
 else if (document.documentElement.dataset.os === 'android') $('savefilehint').textContent = T('Landet im Ordner „Downloads“', 'Goes to the “Downloads” folder');
 if (restored) { toast(running ? T('Laufendes Training wiederhergestellt.', 'Running workout restored.') : T('Unterbrochenes Training wiederhergestellt.', 'Interrupted workout restored.')); if (running) keepAwake(true); }

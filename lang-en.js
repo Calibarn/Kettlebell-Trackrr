@@ -2243,7 +2243,13 @@ const EN_TEXT = {
 "Zwei Stellen in der Kraft-Ansicht zeigen Werte aus Backup- oder Sync-Dateien jetzt immer als reinen Text an.": "Two places in the strength view now always show values from backup or sync files as plain text.",
 "Erinnerung auf Reisen": "Reminder when travelling",
 "Die Kalender-Erinnerung zum Messen kommt jetzt zur eingestellten Uhrzeit in der Zeitzone des Handys – vorher fest nach Berliner Zeit.": "The calendar reminder for measuring now arrives at the set time in the phone’s time zone – before it was fixed to Berlin time.",
-"Import fehlgeschlagen: ": "Import failed: "
+"Import fehlgeschlagen: ": "Import failed: ",
+"Speicher voll: ehrlich statt „Gespeichert“": "Storage full: honest instead of “Saved”",
+"Ist der Speicher des Browsers voll, meldet die App beim Speichern eines Trainings nicht mehr „Gespeichert“. Die Einheit bleibt offen, ein Hinweis bittet um ein Backup, danach lässt sie sich erneut speichern. Wird der Speicher knapp, warnt ein Hinweis schon vorher.": "If the browser storage is full, saving a workout no longer reports “Saved”. The session stays open, a note asks for a backup, and afterwards it can be saved again. When storage gets tight, a note warns in advance.",
+"Robuster gegen kaputte Daten": "More robust against broken data",
+"Einträge aus Backups oder Sync werden jetzt genauer geprüft – ein kaputter Eintrag legt den Start nicht mehr lahm, sondern wird beiseitegelegt. Unlesbare Daten werden nur noch einmal kopiert statt bei jedem Start, Gewichtsdaten gehen dabei nie mehr verloren, und Einstellungen einer neueren Version bleiben erhalten.": "Entries from backups or sync are now checked more thoroughly – a broken entry no longer stops the app from starting but is set aside. Unreadable data is copied only once instead of on every start, weight data is never lost in the process, and settings from a newer version are kept.",
+"Mobility- und Kurs-Verlauf vollständig": "Complete mobility and class history",
+"Mobility-, Kurs- und Sauna-Einträge werden nach Datum sortiert und erst nach 2.000 Einträgen gekürzt – vorher fielen ältere schon nach 120 bzw. 200 still weg, ein Import konnte sogar neuere abschneiden.": "Mobility, class and sauna entries are sorted by date and only trimmed after 2,000 entries – before, older ones silently dropped after 120 or 200, and an import could even cut off newer ones."
 };
 const EN_HTML = {
 "Kraft · Laufen · Mobility": "Strength · Running · Mobility",
