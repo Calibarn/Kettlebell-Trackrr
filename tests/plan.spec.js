@@ -166,7 +166,7 @@ test('Zielzeit bestimmt Ziel-Longrun und Wochenspitze, Tempo steht bei den Tempo
   expect(await pk({ dist: '10k', goal: null })).toEqual({ long: 16, week: 35, fromGoal: false });
 
   // schnelleres Ziel → höhere Spitzen im Plan
-  const peakOf = goal => page.evaluate(g => { races = [{ id: 'm', name: 'M', date: '2027-10-03', dist: 'marathon', prio: 'A', goal: g }]; const S = seasonPlan('2026-11-04', { L0: 15, W0: 30 }); return [Math.max(...S.weeks.map(x => x.long || 0)), Math.max(...S.weeks.map(x => x.km || 0))]; }, goal);
+  const peakOf = goal => page.evaluate(g => { races = [{ id: 'm', name: 'M', date: '2027-10-03', dist: 'marathon', prio: 'A', goal: g }]; const S = seasonPlan('2026-11-04', { L0: 15, W0: 30 }); return [Math.max(...S.weeks.map(x => x.long || 0)), Math.max(...S.weeks.filter(x => !x.a).map(x => x.km || 0))]; }, goal); // Rennwoche zählt das Rennen mit
   const [slow, fast] = [await peakOf(5 * 3600), await peakOf(3 * 3600 + 50 * 60)];
   expect(slow[0]).toBeCloseTo(28, 5); expect(slow[1]).toBeCloseTo(45, 5);
   expect(fast[0]).toBeCloseTo(32, 5); expect(fast[1]).toBeCloseTo(62, 5);

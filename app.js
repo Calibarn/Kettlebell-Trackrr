@@ -360,7 +360,7 @@ async function keepAwake(on) {
 
 /* ---------- Trainingszustand ---------- */
 let plan = PLANS[load(KEYS.plan, 'wed')] ? load(KEYS.plan, 'wed') : 'wed';
-let phase = 0, elapsed = 0, running = false, startedAt = 0, completions = 0, sessionSaved = false, timed = null, emom = null, runReps = {}, tabataDone = 0, tbBlock = -1;
+let phase = 0, elapsed = 0, running = false, startedAt = 0, completions = 0, sessionSaved = false, timed = null, emom = null, rest = null, runReps = {}, tabataDone = 0, tbBlock = -1;
 let lastScene = null, lastSecond = null, phaseCueSecond = null, timedPick = {};
 
 function parseStep(label) { const m = label.match(/^(\d+):(\d+)(?:\s*×\s*(\d+))?/); return { seconds: Number(m[1]) * 60 + Number(m[2]), times: Number(m[3] || 1) }; }
@@ -377,25 +377,43 @@ function currentSeg() { const t = secNow(), sg = segments(); return sg.find(x =>
 const workDoneAt = t => segments().filter(x => x.type === 'work' && x.end <= t + 0.01).length;
 const secNow = () => running ? elapsed + (Date.now() - startedAt) / 1000 : elapsed;
 const isFinished = () => phase === 2 && !running && elapsed >= durationSecs();
+/* Satzpause statt Gesamt-Timer (ab 1.15): Im Sätze-Plan (Läufer, Highlight) läuft im Kraftteil keine Gesamtzeit mehr ab – er endet erst mit
+   „Cooldown →“. Nach jedem eingetragenen Satz startet die Pause des Blocks: Kraft (3 Sätze) 90 Sek., sonst 45 Sek. (Schoenfeld 2016:
+   längere Pausen bringen mehr Kraft). Die Pause läuft auf der Trainingsuhr – „Ⅱ“ hält sie mit an. */
+const openMain = () => isSets() && phase === 1;
+const restOf = sl => sl.emom ? 0 : sl.rest || (sl.sets >= 3 ? 90 : 45);
+const restLeft = () => rest ? Math.max(0, rest.start + rest.secs - secNow()) : 0;
+let lastRest = 90;
+function startRest(secs) {
+  if (!secs || !openMain() || !running || emom || sessionSaved) return;
+  audioReady(); lastRest = secs; rest = { start: secNow(), secs }; lastSecond = null; cue('rest');
+  persistSession(); renderControls(); updateClock();
+}
+function endRest(early) {
+  if (!rest) return;
+  rest = null; lastSecond = null;
+  if (!early) { cue('work'); say(T('Pause vorbei. Nächster Satz.', 'Rest over. Next set.')); }
+  persistSession(); renderControls(); updateClock();
+}
 function currentStep() { const st = phase === 0 ? STEPS[plan].warmup : STEPS[plan].cooldown, t = secNow(); return st.find(s => t < s.end) || st[st.length - 1]; }
 function emptyReps(pk) { return isSets(pk) ? Object.fromEntries(PLANS[pk].slots.map(sl => [sl.id, Array(sl.sets).fill('')])) : {}; }
 const hasReps = () => Object.values(runReps).some(a => a.some(v => v !== ''));
 const sessionActive = () => !sessionSaved && (running || elapsed > 0 || phase > 0 || completions > 0 || hasReps());
 const mainName = () => isTabata() ? 'Tabata' : isEmomPlan() ? 'EMOM' : isSets() ? T('Kraftteil', 'Strength part') : T('Zirkel', 'Circuit');
 function resetCues() { lastScene = null; lastSecond = null; phaseCueSecond = null; }
-function resetState() { tabataDone = 0; tbBlock = -1; phase = 0; elapsed = 0; running = false; startedAt = 0; completions = 0; sessionSaved = false; timed = null; emom = null; runReps = emptyReps(plan); resetCues(); keepAwake(false); }
+function resetState() { tabataDone = 0; tbBlock = -1; phase = 0; elapsed = 0; running = false; startedAt = 0; completions = 0; sessionSaved = false; timed = null; emom = null; rest = null; runReps = emptyReps(plan); resetCues(); keepAwake(false); }
 runReps = emptyReps(plan);
 
 // Laufende Einheit sichern, damit ein Neuladen oder Schließen der App nichts verliert
 function persistSession() {
   if (!sessionActive()) { try { localStorage.removeItem(KEYS.session); } catch (e) { } return; }
-  store(KEYS.session, { plan, phase, elapsed, running, startedAt, completions, timed, emom, runReps, tabataDone, at: Date.now() });
+  store(KEYS.session, { plan, phase, elapsed, running, startedAt, completions, timed, emom, rest, runReps, tabataDone, at: Date.now() });
 }
 function restoreSession() {
   const s = load(KEYS.session, null);
   if (!isObj(s) || !PLANS[s.plan] || Date.now() - Number(s.at || 0) > 6 * 3600e3) return false;
   plan = s.plan; phase = [0, 1, 2].includes(s.phase) ? s.phase : 0; elapsed = Number(s.elapsed) || 0; running = !!s.running; startedAt = Number(s.startedAt) || Date.now();
-  completions = Number.isInteger(s.completions) ? s.completions : 0; timed = isObj(s.timed) ? s.timed : null; emom = isObj(s.emom) ? s.emom : null;
+  completions = Number.isInteger(s.completions) ? s.completions : 0; timed = isObj(s.timed) ? s.timed : null; emom = isObj(s.emom) ? s.emom : null; rest = isObj(s.rest) && s.rest.secs > 0 ? s.rest : null;
   tabataDone = Number.isInteger(s.tabataDone) ? s.tabataDone : 0;
   runReps = emptyReps(plan);
   if (isObj(s.runReps)) for (const k of Object.keys(runReps)) if (Array.isArray(s.runReps[k])) runReps[k] = runReps[k].map((_, i) => String(s.runReps[k][i] ?? ''));
@@ -423,11 +441,11 @@ function signalCountdown(id, remaining, speech) {
 function tick() {
   if (!running) return;
   let guard = 0;
-  while (running && secNow() >= durationSecs() && guard++ < 4) {
+  while (running && !openMain() && secNow() >= durationSecs() && guard++ < 4) {
     const over = secNow() - durationSecs();
-    if (phase === 2) { elapsed = durationSecs(); running = false; timed = null; emom = null; cue('finish'); keepAwake(false); persistSession(); renderPhase(); if (isInterval()) { say(T('Training geschafft.', 'Workout done.'), 900); saveSession(localDay()); } else { say(T('Training geschafft. Jetzt speichern.', 'Workout done. Save it now.'), 900); toast(T('Training geschafft – jetzt speichern.', 'Workout done – save it now.')); } return; }
+    if (phase === 2) { elapsed = durationSecs(); running = false; timed = null; emom = null; rest = null; cue('finish'); keepAwake(false); persistSession(); renderPhase(); if (isInterval()) { say(T('Training geschafft.', 'Workout done.'), 900); saveSession(localDay()); } else { say(T('Training geschafft. Jetzt speichern.', 'Workout done. Save it now.'), 900); toast(T('Training geschafft – jetzt speichern.', 'Workout done – save it now.')); } return; }
     if (phase === 1 && isInterval()) tabataDone = workTotal();
-    phase++; timed = null; emom = null; elapsed = Math.max(0, over); startedAt = Date.now(); resetCues(); cue('phase'); say(phaseSpeech(), 650);
+    phase++; timed = null; emom = null; rest = null; elapsed = Math.max(0, over); startedAt = Date.now(); resetCues(); cue('phase'); say(phaseSpeech(), 650);
     toast(phase === 1 ? T(mainName() + ' läuft.', mainName() + ' running.') : T('Jetzt Cooldown.', 'Cooldown now.'));
     persistSession(); renderPhase(); renderList();
   }
@@ -450,7 +468,8 @@ function tick() {
   }
   else {
     const rem = Math.ceil(durationSecs() - secNow());
-    if (rem !== phaseCueSecond) { phaseCueSecond = rem; if (rem >= 1 && rem <= 3) cue('count'); if (rem === 60) say(T('Noch eine Minute.', 'One minute left.'), 0); }
+    if (openMain()) { if (rest) { const left = restLeft(); if (left <= 0) endRest(false); else { const sec = Math.ceil(left); if (sec !== lastSecond) { lastSecond = sec; if (sec >= 1 && sec <= 3) cue('count'); } } } }
+    else if (rem !== phaseCueSecond) { phaseCueSecond = rem; if (rem >= 1 && rem <= 3) cue('count'); if (rem === 60) say(T('Noch eine Minute.', 'One minute left.'), 0); }
     if (timed) {
       const pr = Math.max(0, secNow() - timed.start), seg = Math.min(timed.sides - 1, Math.floor(pr / timed.seconds));
       if (pr >= timed.seconds * timed.sides) { cue('step'); timed = null; finishExercise(true); toast(T('✓ Zeitübung geschafft und gezählt.', '✓ Timed exercise done and counted.')); }
@@ -474,9 +493,9 @@ function play() {
 function skip() {
   if (sessionSaved || isFinished()) return;
   audioReady();
-  if (phase === 2) { elapsed = durationSecs(); running = false; timed = null; emom = null; cue('finish'); keepAwake(false); persistSession(); renderPhase(); toast(T('Training beendet – jetzt speichern.', 'Workout finished – save it now.')); return; }
+  if (phase === 2) { elapsed = durationSecs(); running = false; timed = null; emom = null; rest = null; cue('finish'); keepAwake(false); persistSession(); renderPhase(); toast(T('Training beendet – jetzt speichern.', 'Workout finished – save it now.')); return; }
   if (phase === 1 && isInterval()) tabataDone = workDoneAt(secNow());
-  phase++; elapsed = 0; startedAt = Date.now(); timed = null; emom = null; resetCues(); cue('phase'); if (running) say(phaseSpeech(), 650);
+  phase++; elapsed = 0; startedAt = Date.now(); timed = null; emom = null; rest = null; resetCues(); cue('phase'); if (running) say(phaseSpeech(), 650);
   toast(phase === 1 ? T(mainName() + ' gestartet.', mainName() + ' started.') : T('Jetzt kommt das Cooldown.', 'Cooldown is next.'));
   persistSession(); renderPhase(); renderList();
 }
@@ -510,7 +529,7 @@ function startTimed() {
   timed = { index: completions, seconds: secs, sides: tp.sides, start: secNow() }; resetCues(); cue('step'); say(tp.sides === 2 ? T('Los, links beginnen', 'Go, start left') : T('Los', 'Go'));
   persistSession(); renderCurrent(); renderControls();
 }
-function startEmom() { if (!isSets() || phase !== 1 || !running || emom) return; audioReady(); emom = { start: secNow(), minutes: 3 }; resetCues(); cue('step'); say(T('Minute 1', 'Minute 1')); persistSession(); renderEmom(); }
+function startEmom() { if (!isSets() || phase !== 1 || !running || emom) return; audioReady(); rest = null; emom = { start: secNow(), minutes: 3 }; resetCues(); cue('step'); say(T('Minute 1', 'Minute 1')); persistSession(); renderEmom(); }
 function buildSetsEntry(date) {
   const ex = exList();
   const sets = ex.map(x => runReps[x.slot.id].map(v => v === '' ? null : Math.max(0, Math.round(Number(String(v).replace(',', '.'))) || 0)));
@@ -567,6 +586,10 @@ function setsAdvice(e, i) {
   if (sl.stages && k >= 0 && k < sl.stages.length - 1) return { text: T('Nächste Stufe: ', 'Next stage: ') + tr(sl.stages[k + 1]), stage: sl.stages[k + 1] };
   if (x.lvls && x.lvl !== 'schwer') { const to = x.lvl === 'leicht' ? 'mittel' : 'schwer'; return { text: T('Nächste Stufe: ', 'Next level: ') + LVL_LABEL[to], lvl: to }; }
   const heavier = x.g === 'kb' ? T('Schwerere Kugel', 'Heavier bell') : T('Schwerere Hantel', 'Heavier dumbbell'), weighted = x.g === 'kb' || x.g === 'db';
+  // ab 1.15: schwerste eigene Kugel/Hantel erreicht – „Mehr Gewicht“ geht zu Hause nicht. Schweres Krafttraining verbessert die Laufökonomie
+  // am deutlichsten (Blagrove et al. 2018) – dafür ins Gym, oder eine schwerere Kugel
+  const own = x.g === 'kb' ? profile.kit.kb : x.g === 'db' ? profile.kit.db : [], maxed = weighted && own.length > 0 && x.kg >= Math.max(...own);
+  if (maxed && !/Sek\./.test(x.reps)) return { text: (sl.stages ? '' : T('3 Sek. absenken und ', 'Lower over 3 sec and ')) + T(`schwer im Gym (Geräte oder Hanteln) – oder eine schwerere ${x.g === 'kb' ? 'Kugel' : 'Hantel'}. Zu Hause geht’s nicht schwerer.`, `go heavy at the gym (machines or weights) – or get a heavier ${x.g === 'kb' ? 'bell' : 'dumbbell'}. At home it doesn’t get heavier.`), gym: true };
   if (sl.emom) return { text: weighted ? heavier : x.g === 'band' ? T('Stärkeres Band', 'Stronger band') : T('Oben 2 Sek. halten', 'Hold 2 sec at the top') };
   if (/Sek\./.test(x.reps)) return { text: weighted ? heavier + T(' oder länger halten', ' or hold longer') : T('Länger halten', 'Hold longer') };
   return { text: weighted ? T('Mehr Gewicht', 'More weight') + (sl.stages ? '' : T(' oder 3 Sek. absenken', ' or lower over 3 sec')) : x.g === 'band' ? T('Stärkeres Band', 'Stronger band') : T('Schwerere Variante oder 3 Sek. absenken', 'Harder variant or lower over 3 sec') };
@@ -663,7 +686,8 @@ function renderHeader() {
   const p = PLANS[plan], ex = exList();
   $('plan-title').textContent = p.label;
   $('listkicker').textContent = isTabata() ? T('Tabata-Zirkel · ' + tabataCfg().rounds + ' Runden', 'Tabata circuit · ' + tabataCfg().rounds + ' rounds') : isEmomPlan() ? T(`EMOM · ${emomCfg().rounds} Runden · jede Minute eine Übung`, `EMOM · ${emomCfg().rounds} rounds · one exercise per minute`) : isSets() ? T('Sätze', 'Sets') : T('Zirkel', 'Circuit');
-  $('workoutname').textContent = T(`${ex.length} Übungen · ${Math.round(phaseSecs(plan, 1) / 60)} Min.`, `${ex.length} exercises · ${Math.round(phaseSecs(plan, 1) / 60)} min`);
+  const ca = isSets() ? T('ca. ', 'approx. ') : '';
+  $('workoutname').textContent = T(`${ex.length} Übungen · ${ca}${Math.round(phaseSecs(plan, 1) / 60)} Min.`, `${ex.length} exercises · ${ca}${Math.round(phaseSecs(plan, 1) / 60)} min`);
   $('intro').textContent = tr(p.intro) + T(' Übung antippen für Anleitung und Skizze.', ' Tap an exercise for instructions and sketch.');
   $('sound').textContent = soundEnabled ? '🔊' : '🔇'; $('sound').setAttribute('aria-pressed', String(soundEnabled)); $('sound').setAttribute('aria-label', soundEnabled ? T('Ton ausschalten', 'Mute sound') : T('Ton einschalten', 'Unmute sound'));
   renderAudioRows();
@@ -672,21 +696,22 @@ function renderPhase() {
   const p = PLANS[plan];
   const names = [T('Aufwärmen', 'Warm-up'), isInterval() ? mainName() : isSets() ? T('Kraft', 'Strength') : T('Zirkel', 'Circuit'), 'Cooldown'];
   $('phase-badge').textContent = sessionSaved ? T('Gespeichert', 'Saved') : isFinished() ? T('Geschafft', 'Done') : names[phase];
-  $('timeline').innerHTML = names.map((n, i) => `<span class="${i === phase && !sessionSaved ? 'on' : ''}">${n} ${Math.round(phaseSecs(plan, i) / 60)}′</span>`).join('');
+  $('timeline').innerHTML = names.map((n, i) => `<span class="${i === phase && !sessionSaved ? 'on' : ''}">${n} ${isSets() && i === 1 ? '~' : ''}${Math.round(phaseSecs(plan, i) / 60)}′</span>`).join('');
   $('timehint').textContent = sessionSaved ? T('Diese Einheit ist gespeichert. „Training zurücksetzen“ startet eine neue.', 'This session is saved. “Reset workout” starts a new one.')
     : phase === 0 ? T('Die Aufwärmübungen laufen automatisch mit Countdown und Seitenwechsel.', 'The warm-up runs automatically with countdown and side changes.')
-      : phase === 1 ? (isTabata() ? T('Läuft automatisch: 20 Sek. Arbeit, 10 Sek. Pause, Ton bei jedem Wechsel und 3-2-1 vorher. Einfach mitmachen.', 'Runs automatically: 20 sec work, 10 sec rest, a sound at every change and 3-2-1 beforehand. Just follow along.') : isEmomPlan() ? T('Läuft automatisch: Jede Minute beginnt die nächste Übung – Wiederholungen machen, im Rest der Minute Pause. Ton und Ansage bei jedem Wechsel, 3-2-1 vorher.', 'Runs automatically: every minute the next exercise starts – do the reps, rest for the rest of the minute. Sound and voice at every change, 3-2-1 beforehand.') : isSets() ? T('Wiederholungen je Satz eintragen: Kraft, Läufer-Block, dann Swing-EMOM. Die Zeit ist ein Richtwert.', 'Enter reps per set: strength, runner block, then swing EMOM. The time is a guide.') : T('Übungen der Reihe nach abhaken. Bei Zeitübungen den Übungs-Timer starten.', 'Tick off the exercises in order. For timed exercises start the exercise timer.'))
+      : phase === 1 ? (isTabata() ? T('Läuft automatisch: 20 Sek. Arbeit, 10 Sek. Pause, Ton bei jedem Wechsel und 3-2-1 vorher. Einfach mitmachen.', 'Runs automatically: 20 sec work, 10 sec rest, a sound at every change and 3-2-1 beforehand. Just follow along.') : isEmomPlan() ? T('Läuft automatisch: Jede Minute beginnt die nächste Übung – Wiederholungen machen, im Rest der Minute Pause. Ton und Ansage bei jedem Wechsel, 3-2-1 vorher.', 'Runs automatically: every minute the next exercise starts – do the reps, rest for the rest of the minute. Sound and voice at every change, 3-2-1 beforehand.') : isSets() ? T('Keine Gesamtzeit: Nach jedem eingetragenen Satz startet die Satzpause (steht über jedem Block) mit Ton und 3-2-1. Fertig? ⏭ führt zum Cooldown.', 'No overall time: after every set you enter, the rest starts (shown above each block) with a sound and 3-2-1. Done? ⏭ goes to the cool-down.') : T('Übungen der Reihe nach abhaken. Bei Zeitübungen den Übungs-Timer starten.', 'Tick off the exercises in order. For timed exercises start the exercise timer.'))
         : T('Die Dehnungen und Seitenwechsel werden automatisch per Ton angesagt.', 'Stretches and side changes are announced automatically with a sound.');
   renderStepsList(); renderCurrent(); renderControls(); renderStats(); updateClock();
 }
 function updateClock() {
-  const done = sessionSaved || isFinished(), tb = isInterval() && phase === 1 && !done, sg = tb ? currentSeg() : null;
-  const frac = done ? 1 : tb ? Math.min(1, (secNow() - sg.start) / (sg.end - sg.start)) : Math.min(1, secNow() / durationSecs());
-  $('timer').textContent = done ? '00:00' : tb ? clock(sg.end - secNow()) : clock(durationSecs() - secNow());
-  $('ringprog').classList.toggle('rest', !!sg && sg.type !== 'work');
+  const done = sessionSaved || isFinished(), tb = isInterval() && phase === 1 && !done, sg = tb ? currentSeg() : null, open = openMain() && !done;
+  const frac = done ? 1 : tb ? Math.min(1, (secNow() - sg.start) / (sg.end - sg.start)) : open ? (rest ? Math.min(1, (secNow() - rest.start) / rest.secs) : 0) : Math.min(1, secNow() / durationSecs());
+  $('timer').textContent = done ? '00:00' : tb ? clock(sg.end - secNow()) : open ? (rest ? clock(restLeft()) : '–:–') : clock(durationSecs() - secNow());
+  $('ringprog').classList.toggle('rest', (!!sg && sg.type !== 'work') || (open && !!rest));
   $('ringprog').style.strokeDashoffset = String(552.9 * (1 - frac)); $('ringprog').style.opacity = frac > 0.002 ? '1' : '0';
   if (tb && isEmomPlan()) { const ex = exList(); $('phase-badge').textContent = `${T('Minute', 'Minute')} ${sg.round * ex.length + sg.block + 1}/${workTotal()}`; $('ringsub').textContent = T(`Runde ${sg.round + 1}/${emomCfg().rounds} · ${ex[sg.block].reps}`, `Round ${sg.round + 1}/${emomCfg().rounds} · ${tr(ex[sg.block].reps)}`); }
   else if (tb) { const ex = exList(), c = tabataCfg(); $('phase-badge').textContent = sg.type === 'work' ? T('Arbeit', 'Work') : sg.type === 'rest' ? T('Pause', 'Rest') : T('Rundenpause', 'Round rest'); $('ringsub').textContent = sg.type === 'blockrest' ? T(`Runde ${sg.round + 2}/${c.rounds} · gleich: `, `Round ${sg.round + 2}/${c.rounds} · next: `) + tr(ex[0].name) : sg.type === 'rest' ? T('gleich: ', 'next: ') + tr(ex[sg.block + 1].name) : T(`Übung ${sg.block + 1}/${ex.length} · Runde ${sg.round + 1}/${c.rounds}`, `Exercise ${sg.block + 1}/${ex.length} · Round ${sg.round + 1}/${c.rounds}`); }
+  else if (open) { $('phase-badge').textContent = rest ? T('Satzpause', 'Rest') : T('Kraft', 'Strength'); $('ringsub').textContent = !running ? T('pausiert', 'paused') : rest ? T('dann nächster Satz', 'then next set') : T('Satz eintragen → Pause', 'enter set → rest'); }
   else $('ringsub').textContent = done ? (sessionSaved ? T('Einheit gespeichert', 'Session saved') : T('Jetzt speichern', 'Save now')) : running ? T('verbleibend', 'remaining') : (elapsed > 0 || phase > 0 ? T('pausiert', 'paused') : T('bereit', 'ready'));
   const showStep = (phase !== 1 || tb) && !done;
   $('stepstatus').classList.toggle('hide', !showStep);
@@ -748,14 +773,14 @@ function renderControls() {
   if (sessionSaved) { main.textContent = T('✓ Gespeichert', '✓ Saved'); main.disabled = true; }
   else if (isFinished()) { main.textContent = T('💾 Speichern', '💾 Save'); main.disabled = false; }
   else { main.textContent = running ? 'Ⅱ Pause' : (elapsed > 0 || phase > 0 ? T('▶ Weiter', '▶ Resume') : T('▶ Starten', '▶ Start')); main.disabled = false; }
-  const showDone = circuit && phase === 1 && !sessionSaved && !isFinished();
+  const restCtl = openMain() && !sessionSaved && !isFinished(), showDone = (circuit && phase === 1 && !sessionSaved && !isFinished()) || restCtl;
   main.setAttribute('aria-label', main.textContent.replace(/^[^A-Za-zÄÖÜ]+/, ''));
   if (showDone && !sessionSaved && !isFinished()) main.textContent = running ? 'Ⅱ' : '▶';
   main.classList.toggle('compact', showDone);
   next.classList.toggle('compact', showDone);
   done.classList.toggle('hide', !showDone);
-  done.disabled = !running || !!timed;
-  done.textContent = timed ? T('● Zeitübung läuft', '● Timed exercise running') : T('✓ Erledigt', '✓ Done');
+  done.disabled = !running || !!timed || (restCtl && !!emom);
+  done.textContent = restCtl ? (rest ? T('Pause beenden', 'End rest') : T('⏱ Satzpause', '⏱ Rest')) : timed ? T('● Zeitübung läuft', '● Timed exercise running') : T('✓ Erledigt', '✓ Done');
   undoB.classList.toggle('hide', !(circuit && phase >= 1 && completions > 0 && !sessionSaved && !isFinished()));
   undoB.disabled = !!timed;
   next.classList.toggle('hide', sessionSaved || isFinished());
@@ -799,7 +824,7 @@ function renderList() {
   const last = lastSetsEntry(); let html = '', blk = null;
   ex.forEach((x, i) => {
     const sl = x.slot;
-    if (sl.block !== blk) { html += (blk === null ? '' : '</div>') + `<div class="header" style="margin-top:${blk === null ? 4 : 22}px">${esc(sl.block)}</div><div class="group">`; blk = sl.block; }
+    if (sl.block !== blk) { const rs = restOf(sl); html += (blk === null ? '' : '</div>') + `<div class="header" style="margin-top:${blk === null ? 4 : 22}px">${esc(sl.block)}${rs ? T(` · ${rs} Sek. Pause`, ` · ${rs} sec rest`) : ''}</div><div class="group">`; blk = sl.block; }
     const st = stageOf(plan, sl);
     const stageSel = sl.stages ? `<select class="stagesel" data-stage="${sl.id}" aria-label="${T('Stufe', 'Stage')} ${esc(tr(x.name))}">${sl.stages.map(s => `<option value="${esc(s)}" ${s === st ? 'selected' : ''}>${esc(tr(s))}</option>`).join('')}</select>` : '';
     const inputs = runReps[sl.id].map((v, k) => `<label class="setin"><span>${sl.setLabel ? tr(sl.setLabel) : T('Satz', 'Set')} ${k + 1}</span><input type="number" inputmode="numeric" min="0" max="${/Sek\./.test(x.reps) ? 600 : 200}" step="1" data-slot="${sl.id}" data-idx="${k}" value="${esc(v)}" placeholder="${/Sek\./.test(x.reps) ? T('Sek.', 'sec') : T('Wdh.', 'reps')}"></label>`).join('');
@@ -997,6 +1022,19 @@ function weekWarnings(w = profile.week) {
   const runDays = [w.quality, w.long, w.group, ...w.extras.filter(e => e.type !== 'other').map(e => e.d)].filter(d => d !== null);
   if (new Set(runDays).size < runDays.length) out.push(T('Zwei Läufe am selben Tag – gemeint ist meist ein Lauf. Sonst plant die App beide ein.', 'Two runs on the same day – usually one run is meant. Otherwise the app plans both.'));
   if (w.long !== null && w.strength.includes(w.long) && w.strengthPlan[w.long] !== 'rot') out.push(T('Kraft am Longrun-Tag: nur Oberkörper oder nach dem Lauf leicht.', 'Strength on long-run day: upper body only or light after the run.'));
+  /* ab 1.15 die Belastung der ganzen Woche: harte Kurse erkennen, harte Einheiten zählen (meist 2–3, der Rest locker – Seiler),
+     ein Ruhetag, und Beine nicht zwei Tage hintereinander (etwa 48 Std. für dieselben Muskeln, ACSM). */
+  const kraft = mod('kraft'), lauf = mod('laufen'), gymDays = kraft ? w.strength.filter(d => w.strengthPlan[d] === 'gym') : [], gymName = d => w.gymNames[d] || T('Gym/Kurs', 'Gym/class');
+  const hardGym = d => gymDays.includes(d) && w.gymHard.includes(d);
+  for (const d of gymDays) if (!w.gymHard.includes(d) && HARD_GYM.test(w.gymNames[d] || '')) out.push(T(`${gymName(d)} am ${WD_LONG[d]} ist nicht als hart markiert – dann schützt die App den Tag danach nicht. Bei den Kraft-Tagen „hart“ antippen.`, `${gymName(d)} on ${WD_LONG[d]} is not marked as hard – then the app doesn’t protect the next day. Tap “hard” at the strength days.`));
+  if (lauf && w.long !== null && hardGym((w.long + 6) % 7)) { const p = (w.long + 6) % 7; out.push(T(`Longrun am ${WD_LONG[w.long]} direkt nach hartem Training (${gymName(p)}, ${WD_LONG[p]}) – bewusst locker laufen, notfalls kürzer. Besser einen Tag Abstand.`, `Long run on ${WD_LONG[w.long]} right after hard training (${gymName(p)}, ${WD_LONG[p]}) – run it truly easy, shorter if needed. Better leave a day in between.`)); }
+  for (const d of gymDays) { const n = (d + 1) % 7; if (gymDays.includes(n) && (hardGym(d) || hardGym(n))) out.push(T(`${gymName(d)} (${WD[d]}) und ${gymName(n)} (${WD[n]}) direkt hintereinander, einer davon hart – beide Male Beine. Besser einen Tag Abstand oder einen der Kurse locker nehmen.`, `${gymName(d)} (${WD[d]}) and ${gymName(n)} (${WD[n]}) back to back, one of them hard – legs both times. Better a day in between or take one class easy.`)); }
+  if (kraft) for (const d of w.strength) { const k = w.strengthPlan[d]; if (!PLANS[k] || NO_LEGS.includes(k) || k === 'mini') continue; const adj = [(d + 6) % 7, (d + 1) % 7].find(x => gymDays.includes(x)); if (adj !== undefined) out.push(T(`${tr(PLANS[k].tab)} am ${WD_LONG[d]} direkt neben ${gymName(adj)} (${WD_LONG[adj]}) – dieselben Muskeln zwei Tage hintereinander. Besser Oberkörper oder Core, die Beine brauchen etwa 48 Stunden.`, `${tr(PLANS[k].tab)} on ${WD_LONG[d]} right next to ${gymName(adj)} (${WD_LONG[adj]}) – the same muscles two days in a row. Better upper body or core, legs need about 48 hours.`)); }
+  const hardList = [...(lauf && w.quality !== null ? [T('Qualität', 'Quality')] : []), ...(lauf ? w.extras.filter(e => e.type === 'quality').map(e => e.name || T('2. Qualität', '2nd quality')) : []),
+    ...gymDays.filter(hardGym).map(gymName), ...(kraft ? w.strength.filter(d => ['tabata', 'amrap'].includes(w.strengthPlan[d])).map(d => tr(PLANS[w.strengthPlan[d]].tab)) : [])];
+  if (hardList.length > 3) out.push(T(`${hardList.length} harte Einheiten pro Woche (${hardList.join(', ')}). Mehr als 2–3 bremsen eher, als sie bringen – die Ausdauer wächst vor allem mit lockeren Kilometern. Eine davon streichen oder locker machen.`, `${hardList.length} hard sessions per week (${hardList.join(', ')}). More than 2–3 tend to slow you down – endurance grows mostly with easy kilometres. Drop one or make it easy.`));
+  const busy = new Set([...(kraft ? w.strength : []), ...(lauf ? [w.quality, w.long, w.group, ...w.extras.map(e => e.d)] : [])].filter(d => d !== null));
+  if (busy.size === 7) out.push(T('Kein Ruhetag: an allen 7 Tagen Training. Plane mindestens einen Tag ohne Kraft und Lauf – Spazierengehen, Mobility und Sauna sind in Ordnung.', 'No rest day: training on all 7 days. Plan at least one day without strength and running – walking, mobility and sauna are fine.'));
   return out;
 }
 const mod = k => !profile.modules || profile.modules[k] !== false;
@@ -1045,7 +1083,7 @@ function renderProfile() {
     </div>`).join('')}</div>
     ${w.extras.length < 4 ? `<div class="chips"><button type="button" class="chip" id="wkxadd">＋ ${T('Weitere Einheit', 'Other session')}</button></div>` : ''}
 ` : ''}${mod('kraft') ? `    <p class="tiny">${T('Kraft-Tage', 'Strength days')}</p><div class="chips days" role="group" aria-label="${T('Kraft-Tage', 'Strength days')}">${WEEK_ORDER.map(d => `<button type="button" class="chip" data-strength="${d}" aria-pressed="${w.strength.includes(d)}">${WD[d]}</button>`).join('')}</div>
-    ${w.strength.length ? `<p class="tiny">${T('Plan je Krafttag – „frei“ nimmt den zuletzt genutzten, „wechselnd“ der Reihe nach alle', 'Plan per strength day – “free” uses the last one you used, “rotating” goes through all of them')}</p><div class="dayplans">${WEEK_ORDER.filter(d => w.strength.includes(d)).map(d => `<label class="dayplan${w.strengthPlan[d] === 'gym' ? ' gym' : ''}"><span>${WD[d]}</span><select data-wkplan="${d}" aria-label="${T(`Kraft-Plan am ${WD_LONG[d]}`, `Strength plan on ${WD_LONG[d]}`)}"><option value="">${T('frei', 'free')}</option><option value="rot"${w.strengthPlan[d] === 'rot' ? ' selected' : ''}>${T('wechselnd', 'rotating')}</option>${PLAN_ORDER.filter(pk => planOwned(pk) && !PLANS[pk].vacationOnly).map(pk => `<option value="${pk}"${w.strengthPlan[d] === pk ? ' selected' : ''}>${esc(tr(PLANS[pk].tab))}</option>`).join('')}<option value="gym"${w.strengthPlan[d] === 'gym' ? ' selected' : ''}>${T('Gym/Kurs', 'Gym/class')}</option></select>${w.strengthPlan[d] === 'gym' ? `<input type="text" data-wkgym="${d}" maxlength="30" autocomplete="off" value="${esc(w.gymNames[d] || '')}" placeholder="${T('z. B. Blaze', 'e.g. Blaze')}" aria-label="${T(`Name des Kurses am ${WD_LONG[d]}`, `Name of the class on ${WD_LONG[d]}`)}"><button type="button" class="chip" data-wkgymhard="${d}" aria-pressed="${w.gymHard.includes(d)}" title="${T('Hartes Training – am Tag danach kein Tempolauf', 'Hard session – no hard run the next day')}">${T('hart', 'hard')}</button>` : ''}</label>`).join('')}</div>${Object.values(w.strengthPlan).includes('rot') ? `<p class="tiny" id="rothint">${esc(rotHint())}</p>` : ''}` : ''}
+    ${w.strength.length ? `<p class="tiny">${T('Plan je Krafttag – „frei“ nimmt den zuletzt genutzten, „wechselnd“ der Reihe nach alle', 'Plan per strength day – “free” uses the last one you used, “rotating” goes through all of them')}</p><div class="dayplans">${WEEK_ORDER.filter(d => w.strength.includes(d)).map(d => `<label class="dayplan${w.strengthPlan[d] === 'gym' ? ' gym' : ''}"><span>${WD[d]}</span><select data-wkplan="${d}" aria-label="${T(`Kraft-Plan am ${WD_LONG[d]}`, `Strength plan on ${WD_LONG[d]}`)}"><option value="">${T('frei', 'free')}</option><option value="rot"${w.strengthPlan[d] === 'rot' ? ' selected' : ''}>${T('wechselnd', 'rotating')}</option>${PLAN_ORDER.filter(pk => planOwned(pk) && !PLANS[pk].vacationOnly).map(pk => `<option value="${pk}"${w.strengthPlan[d] === pk ? ' selected' : ''}>${esc(tr(PLANS[pk].tab))}</option>`).join('')}<option value="gym"${w.strengthPlan[d] === 'gym' ? ' selected' : ''}>${T('Gym/Kurs', 'Gym/class')}</option></select>${w.strengthPlan[d] === 'gym' ? `<input type="text" data-wkgym="${d}" maxlength="30" autocomplete="off" value="${esc(w.gymNames[d] || '')}" placeholder="${T('z. B. Blaze', 'e.g. Blaze')}" aria-label="${T(`Name des Kurses am ${WD_LONG[d]}`, `Name of the class on ${WD_LONG[d]}`)}"><button type="button" class="chip" data-wkgymhard="${d}" aria-pressed="${w.gymHard.includes(d)}" title="${T('Hartes Training – zählt wie eine Qualitätseinheit, am Tag danach kein Tempolauf', 'Hard session – counts like a quality session, no hard run the next day')}">${T('hart', 'hard')}</button>` : ''}</label>`).join('')}</div>${Object.values(w.strengthPlan).includes('rot') ? `<p class="tiny" id="rothint">${esc(rotHint())}</p>` : ''}` : ''}
     ${w.strength.length ? `<p class="tiny">${T('Feste Krafttage – beim Nachholen kommt dort kein Lauf dazu', 'Fixed strength days – no run is added there when catching up')}</p><div class="chips days" role="group" aria-label="${T('Feste Krafttage', 'Fixed strength days')}">${WEEK_ORDER.filter(d => w.strength.includes(d)).map(d => `<button type="button" class="chip" data-strengthfix="${d}" aria-pressed="${w.strengthFixed.includes(d)}">${WD[d]}</button>`).join('')}</div>` : ''}
 ` : ''}${mod('mobility') ? `    <p class="tiny">${T('Mobility-Tage', 'Mobility days')}</p><div class="chips days" role="group" aria-label="${T('Mobility-Tage', 'Mobility days')}">${WEEK_ORDER.map(d => `<button type="button" class="chip" data-mobday="${d}" aria-pressed="${w.mobility.includes(d)}">${WD[d]}</button>`).join('')}</div>
     ${w.mobility.length ? `<p class="tiny">${T('Routine je Mobility-Tag – „frei“ nimmt die zuletzt genutzte', 'Routine per mobility day – “free” uses the last one you used')}</p><div class="dayplans">${WEEK_ORDER.filter(d => w.mobility.includes(d)).map(d => `<label class="dayplan"><span>${WD[d]}</span><select data-wkmob="${d}" aria-label="${T(`Mobility-Routine am ${WD_LONG[d]}`, `Mobility routine on ${WD_LONG[d]}`)}"><option value="">${T('frei', 'free')}</option>${MOBILITY.routines.map(r => `<option value="${r.id}"${w.mobilityPlan[d] === r.id ? ' selected' : ''}>${esc(tr(r.label))}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
@@ -1162,7 +1200,10 @@ function onProfileChange(e) {
   else if (t.id === 'wklevel') wk.runner = t.value === 'beginner' || t.value === 'runner' ? t.value : null;
   else if (t.dataset.wkplan !== undefined) { const d = t.dataset.wkplan; if (PLANS[t.value] || t.value === 'gym' || t.value === 'rot') wk.strengthPlan[d] = t.value; else delete wk.strengthPlan[d]; if (t.value !== 'gym') delete wk.gymNames[d]; }
   else if (t.dataset.wkmob !== undefined) { const d = t.dataset.wkmob; if (MOBILITY.routines.some(r => r.id === t.value)) wk.mobilityPlan[d] = t.value; else delete wk.mobilityPlan[d]; }
-  else if (t.dataset.wkgym !== undefined) { const d = t.dataset.wkgym, n = t.value.trim().slice(0, 30); if (n) wk.gymNames[d] = n; else delete wk.gymNames[d]; }
+  else if (t.dataset.wkgym !== undefined) {
+    const d = t.dataset.wkgym, n = t.value.trim().slice(0, 30), was = wk.gymNames[d] || ''; if (n) wk.gymNames[d] = n; else delete wk.gymNames[d];
+    if (n && n !== was && HARD_GYM.test(n) && !wk.gymHard.includes(Number(d))) { wk.gymHard.push(Number(d)); toast(T(`${n} am ${WD_LONG[d]} als hart markiert – abwählbar über „hart“.`, `${n} on ${WD_LONG[d]} marked as hard – untick “hard” to change.`)); }
+  }
   else if (t.id === 'kbdefault' || t.id === 'dbdefault') { profile.kit[t.id.slice(0, 2) + 'Default'] = Number(t.value); profileChanged('kit'); return; }
   else if (t.id === 'vacfrom' || t.id === 'vacto') {
     const f = $('vacfrom').value, u = $('vacto').value; if (!isDay(f) || !isDay(u)) return; // erst speichern, wenn beide Daten stehen
@@ -1771,7 +1812,8 @@ function seasonPlan(today = localDay(), opt = {}) {
     if (p === 'taper') {
       if (x.k === 0 || peakL === null) { peakL = L; peakW = W; }
       const f = d.taper[x.k];
-      x.long = L === null || !f.long ? null : peakL * f.long; x.km = W === null ? null : peakW * f.wk; streak = 0; return;
+      // Rennwoche (ab 1.15): wk gilt fürs Training ohne das Rennen, die Renn-km kommen dazu – vorher stand beim Marathon „Woche 25 km“
+      x.long = L === null || !f.long ? null : peakL * f.long; x.km = W === null ? null : peakW * f.wk + (x.a ? raceKm(x.a) : 0); streak = 0; return;
     }
     const pk = bothPeaks(x), share = SEASON.cap[p], capL = Math.max(8, pk.long * share), capW = Math.max(15, pk.week * share);
     // laufende Woche schon normal gelaufen (über 90 % der Wochen-km, SEASON.cutDone)? Dann zählt sie als Aufbau, die Entlastung kommt nächste Woche
@@ -2036,7 +2078,9 @@ function rotPlan(date) {
   const w = profile.week, pool = rotPool(), today = localDay(), start = date < today ? date : today, last = rotLast(start), prep = {};
   if (!pool.length) return null;
   const q = mod('laufen') ? [w.quality, ...w.extras.filter(e => e.type === 'quality').map(e => e.d)].filter(d => d !== null) : [];
-  const noLegs = (wd, d) => q.includes(wd) || q.includes((wd + 1) % 7) || (mod('laufen') && w.long === wd) || legsRest(weekOf(d));
+  // ab 1.15 auch am Tag vor dem Longrun und direkt neben einem Kurs (Beine etwa 48 Std. Pause)
+  const gymD = x => w.strength.includes(x) && !!gymOn(x);
+  const noLegs = (wd, d) => q.includes(wd) || q.includes((wd + 1) % 7) || (mod('laufen') && (w.long === wd || w.long === (wd + 1) % 7)) || gymD((wd + 6) % 7) || gymD((wd + 1) % 7) || legsRest(weekOf(d));
   for (let d = start; ; d = addDays(d, 1)) {
     const wd = new Date(d + 'T12:00:00').getDay(), done = d <= today ? saved.filter(e => e.date === d).sort((a, b) => String(a.at || '').localeCompare(String(b.at || ''))) : [];
     let pk = null;
@@ -2052,6 +2096,9 @@ function rotPlan(date) {
   }
 }
 const gymOn = d => !vacation() && profile.week.strengthPlan[d] === 'gym' ? (profile.week.gymNames[d] || T('Gym/Kurs', 'Gym/class')) : null;
+// Kurse, die fast immer hart sind (ab 1.15): Hyrox, Blaze, Cyclone & Co. – beim Eintragen des Namens gleich „hart“, abwählbar.
+// Zur Einordnung: im simulierten Hyrox-Rennen ca. 80 % der Zeit über 90 % HFmax (Brandt et al. 2025); Blaze mit Phasen in der roten Zone.
+const HARD_GYM = /hyrox|blaze|cyclone|hiit|spinning|cycling|bootcamp|crossfit|tabata/i;
 // harter Kurs am Vortag? (week: Wochenstart – ein heute getauschter Kurs zählt nicht)
 const hardGymBefore = (d, week) => { const p = (d + 6) % 7, s = week ? daySwap[addDays(week, dayIdx(p))] : null; return gymOn(p) && profile.week.gymHard.includes(p) && !(s && s.from === 'strength-' + p) ? gymOn(p) : null; };
 const strengthTitle = (d, date) => { const g = gymOn(d); if (g) return `${T('Kurs', 'Class')} · ${g}`; const pk = dayPlan(d, date); return pk ? `${T('Kraft', 'Strength')} · ${tr(PLANS[pk].tab)}` : T('Kraft', 'Strength'); };
@@ -2084,7 +2131,8 @@ function weekSchedule(x) {
   if (w.group !== null && (!x.a || before(w.group))) add(w.group, 'group', T('Laufgruppe', 'Running group'), hrize(x.a ? T('ganz locker, Zone 2', 'very easy, Zone 2') : T('locker, Zone 2', 'easy, Zone 2')) + easyPace());
   if (!x.a && !x.bLong && w.long !== null) {
     const sug = kmRound(x.long), own = x.noLong ? null : longSet[x.week] || null, lv = own || sug;
-    add(w.long, 'long', x.noLong ? T('Locker oder frei', 'Easy or rest') : own ? T(`Longrun ${kmText(own)} km · selbst gesetzt`, `Long run ${kmText(own)} km · set by you`) : lv ? T(`Longrun ca. ${lv} km`, `Long run approx. ${lv} km`) : T('Longrun', 'Long run'), weekLongNote(x), x.noLong ? {} : { km: lv || null, suggested: sug || null, own: !!own, week: x.week });
+    const hl = x.noLong ? null : hardGymBefore(w.long, x.week);
+    add(w.long, 'long', x.noLong ? T('Locker oder frei', 'Easy or rest') : own ? T(`Longrun ${kmText(own)} km · selbst gesetzt`, `Long run ${kmText(own)} km · set by you`) : lv ? T(`Longrun ca. ${lv} km`, `Long run approx. ${lv} km`) : T('Longrun', 'Long run'), weekLongNote(x) + (hl ? T(` · gestern ${hl} (hart) – bewusst locker, notfalls kürzer`, ` · ${hl} yesterday (hard) – keep it truly easy, shorter if needed`) : ''), x.noLong ? {} : { km: lv || null, suggested: sug || null, own: !!own, week: x.week, afterHard: hl || undefined });
   }
   for (const d of strengthDays()) if (!x.a || before(d, 2)) add(d, 'strength', strengthTitle(d, addDays(x.week, dayIdx(d))), x.a ? T('leicht, keine schweren Beinübungen', 'light, no heavy leg exercises') : x.phase === 'taper' ? T('ohne schwere Beinübungen', 'without heavy leg exercises') : x.phase === 'recover' ? (x.k === 0 ? T('leicht, ohne schwere Beinübungen', 'light, without heavy leg exercises') : T('leicht', 'light')) : x.phase === 'spec' && isTop(x.target) ? T('halten: gleiches Gewicht, je Übung 1 Satz weniger, nicht steigern', 'maintain: same weight, 1 set less per exercise, no increases') : '');
   // Weitere Einheiten: lockerer Lauf, zweite Qualität (die andere Einheit der Woche; in Erholung, Tapering und B-Rennwoche locker) oder anderes
@@ -2311,7 +2359,7 @@ function renderPlanSeason(S) {
   const SHOW = 8, row = (x, i) => {
     const [pl] = SEASON.phase[phaseKey(x)], lv = kmRound(x.long), kv = kmRound(x.km);
     const marks = (x.a ? [`🏁 ${esc(x.a.name)} · ${prioBadge(x.a)}`] : []).concat(x.b.map(b => `${esc(b.name)} · ${prioText(planPrio(b))}`), x.test ? [`⏱ ${T('Testlauf', 'Time trial')}`] : [], mixFor(x) ? [`⇄ ${esc(x.with.name)}`] : []).join(' · ');
-    const nums = [x.a ? T('Rennen', 'Race') : x.bLong ? T(`Rennen ${raceLabel(x.bRace)} statt Longrun`, `race ${raceLabel(x.bRace)} instead of long run`) : x.noLong ? T('kein Longrun', 'no long run') : lv === null || lv === undefined ? '' : T(`Longrun ${lv} km`, `long run ${lv} km`), kv === null || kv === undefined ? '' : T(`Woche ${kv} km`, `week ${kv} km`)].filter(Boolean).join(' · ');
+    const nums = [x.a ? T('Rennen', 'Race') : x.bLong ? T(`Rennen ${raceLabel(x.bRace)} statt Longrun`, `race ${raceLabel(x.bRace)} instead of long run`) : x.noLong ? T('kein Longrun', 'no long run') : lv === null || lv === undefined ? '' : T(`Longrun ${lv} km`, `long run ${lv} km`), kv === null || kv === undefined ? '' : x.a ? T(`Woche ${kv} km mit Rennen`, `week ${kv} km incl. race`) : T(`Woche ${kv} km`, `week ${kv} km`)].filter(Boolean).join(' · ');
     return `<div class="row planweek${i === 0 ? ' now' : ''}${x.a ? ' race' : ''}"><span class="dur">${T('KW', 'Wk')} ${isoWeek(x.week)}<small>${dateShort(x.week)}</small></span><span class="txt"><b><span class="phasedot ph-${phaseKey(x)}"></span>${esc(pl)}${marks ? ` · ${marks}` : ''}</b>${nums ? `<small>${nums}</small>` : ''}</span></div>`;
   };
   const rest = S.weeks.length - SHOW;
@@ -4096,7 +4144,7 @@ function renderLivePill() {
   const pill = $('livepill'), show = area !== 'kraft' && sessionActive();
   pill.classList.toggle('hide', !show);
   document.body.style.setProperty('--actbar', area === 'kraft' ? '66px' : show ? '52px' : '0px');
-  if (show) pill.textContent = (running ? '● ' : 'Ⅱ ') + PLANS[plan].tab + ' · ' + (isFinished() ? T('speichern', 'save') : clock(durationSecs() - secNow()));
+  if (show) pill.textContent = (running ? '● ' : 'Ⅱ ') + PLANS[plan].tab + ' · ' + (isFinished() ? T('speichern', 'save') : openMain() ? (rest ? T('Pause ', 'Rest ') + clock(restLeft()) : T('Kraftteil', 'Strength part')) : clock(durationSecs() - secNow()));
 }
 const stepRow = (dur, name, detail) => {
   const has = !!GUIDES[name];
@@ -4333,7 +4381,7 @@ $('gearbar').addEventListener('click', e => {
 });
 $('btnMain').addEventListener('click', play);
 $('btnNext').addEventListener('click', skip);
-$('btnDone').addEventListener('click', () => finishExercise(false));
+$('btnDone').addEventListener('click', () => { if (openMain()) { if (rest) endRest(true); else startRest(lastRest); return; } finishExercise(false); });
 $('btnUndo').addEventListener('click', undo);
 $('reset').addEventListener('click', resetTraining);
 $('timedstart').addEventListener('click', startTimed);
@@ -4353,7 +4401,12 @@ $('worklist').addEventListener('click', e => {
   if (a) { stages[plan + '.' + a.dataset.advance] = a.dataset.to; store(KEYS.stage, stages); renderGear(); renderList(); renderStats(); renderHistory(); toast(T('Stufe umgestellt: ', 'Stage changed: ') + tr(a.dataset.to)); return; }
   const b = e.target.closest('[data-ex]'); if (b) openExerciseGuide(Number(b.dataset.ex), b);
 });
-$('worklist').addEventListener('input', e => { const t = e.target; if (t.dataset.slot && runReps[t.dataset.slot]) { runReps[t.dataset.slot][Number(t.dataset.idx)] = t.value.trim(); persistSession(); } });
+$('worklist').addEventListener('input', e => {
+  const t = e.target; if (!t.dataset.slot || !runReps[t.dataset.slot]) return;
+  const k = Number(t.dataset.idx), was = runReps[t.dataset.slot][k], sl = PLANS[plan].slots.find(x => x.id === t.dataset.slot);
+  runReps[t.dataset.slot][k] = t.value.trim(); persistSession();
+  if (was === '' && t.value.trim() !== '' && sl) startRest(restOf(sl)); // nur beim ersten Eintrag, nicht beim Korrigieren
+});
 $('worklist').addEventListener('change', e => {
   const t = e.target; if (!t.dataset.stage) return;
   stages[plan + '.' + t.dataset.stage] = t.value; store(KEYS.stage, stages); renderGear(); renderList(); renderStats(); renderHistory();

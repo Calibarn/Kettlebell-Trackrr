@@ -35,7 +35,7 @@ test('Sätze an der Obergrenze: nächste Stufe vorschlagen und übernehmen', asy
   await page.evaluate(() => {
     gear = { kb: false, band: false, bw: true }; store(KEYS.gear, gear); setPlan('run');
     const i = exList().findIndex(x => x.slot.id === 'calf'), sl = exList()[i].slot;
-    for (const k of Object.keys(runReps)) runReps[k] = runReps[k].map(() => k === 'calf' ? '15' : '8');
+    for (const k of Object.keys(runReps)) runReps[k] = runReps[k].map(() => k === 'calf' ? '25' : '8'); // Waden bis 25 (ab 1.15)
     saveSession(localDay(), { manual: true }); document.querySelectorAll('dialog[open]').forEach(d => d.close()); resetState(); renderAll();
   });
   const adv = page.locator('[data-lvlup="calf"]');

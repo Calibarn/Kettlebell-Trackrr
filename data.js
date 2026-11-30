@@ -31,14 +31,15 @@ const PLANS = {
     cooldown: [['0:45 × 2', 'Hüftbeuger-Dehnung'], ['0:30 × 2', 'Vorderer Oberschenkel'], ['0:30 × 2', 'Figure-4 Gesäß'], ['0:30 × 2', 'Brustdehnung am Türrahmen'], ['1:00', 'Tiefe Hocke halten'], ['1:00', '90/90-Hüftrotation'], ['0:30', 'Kindhaltung']]
   },
   run: {
-    tab: 'Läufer', label: 'Kraft für Läufer', short: 'Lauftraining', mode: 'sets', durations: [4, 26, 6],
-    intro: 'Wiederholungen je Satz eintragen. Erst Wiederholungen steigern (bis 15), dann Tempo 3-1-1, dann schwerere Stufe oder mehr Gewicht.',
+    tab: 'Läufer', label: 'Kraft für Läufer', short: 'Lauftraining', mode: 'sets', durations: [4, 29, 6],
+    intro: 'Wiederholungen je Satz eintragen – danach läuft die Satzpause. Erst Wiederholungen steigern (bis 15, Waden bis 25), dann Tempo 3-1-1, dann schwerere Stufe oder mehr Gewicht.',
     slots: [
       { id: 'split', sets: 3, block: 'Kraft · 3 Sätze', stages: ['Split Squat', 'Split Squat · Tempo 3-1-1', 'Bulgarian Split Squat', 'Bulgarian · Tempo 3-1-1'], v: { kb: ['Split Squat', '8–15 je Seite', 'Kugel vor der Brust'], bw: ['Split Squat', '8–15 je Seite', 'Hände an der Hüfte'] } },
       { id: 'row', sets: 3, block: 'Kraft · 3 Sätze', band: '20', stages: ['Normal', 'Tempo 3-1-1'], v: { kb: ['Einarmiges Rudern', '8–15 je Seite', 'Freie Hand abstützen'], band: ['Rudern mit Band', '8–15 je Seite', 'Band unter dem vorderen Fuß'], bw: ['Y-T-W in Bauchlage', '8–12 je Position', 'Arme anheben, Blick zum Boden'] } },
       { id: 'press', sets: 3, block: 'Kraft · 3 Sätze', order: ['band', 'kb', 'bw'], band: '20', stages: ['Normal', 'Tempo 3-1-1'], v: { band: ['Brustdrücken mit Band', '8–15', 'Band hinter dem oberen Rücken'], kb: ['Floor Press', '8–15 je Seite', 'Rückenlage, einarmig'], bw: ['Liegestütze erhöht', '8–15', 'Je niedriger die Erhöhung, desto schwerer'] } },
-      { id: 'calf', sets: 2, block: 'Läufer-Block · 2 Runden', v: { kb: ['Einbeiniges Wadenheben', '8–15 je Seite', 'Bei Mittelfuß-Beschwerden erst ohne Gewicht'], bw: ['Einbeiniges Wadenheben', '8–15 je Seite', 'Langsam absenken'] } },
-      { id: 'soleus', sets: 2, block: 'Läufer-Block · 2 Runden', v: { kb: ['Wadenheben mit gebeugtem Knie', '8–15 je Seite', 'Knie bleibt die ganze Zeit gebeugt'], bw: ['Wadenheben mit gebeugtem Knie', '8–15 je Seite', 'Knie bleibt gebeugt, langsam absenken'] } },
+      // ab 1.15 eigener Waden-Block: 3 Sätze bis 25 Wdh. (25 einbeinige gelten als Normwert, Lunsford & Perry 1995) – mit 12 kg war bei 15 Schluss
+      { id: 'calf', sets: 3, block: 'Waden · 3 Sätze', rest: 45, v: { kb: ['Einbeiniges Wadenheben', '12–25 je Seite', '3 Sek. absenken – bei Mittelfuß-Beschwerden erst ohne Gewicht'], bw: ['Einbeiniges Wadenheben', '12–25 je Seite', '3 Sek. absenken'] } },
+      { id: 'soleus', sets: 3, block: 'Waden · 3 Sätze', rest: 45, v: { kb: ['Wadenheben mit gebeugtem Knie', '12–25 je Seite', 'Knie bleibt gebeugt, 3 Sek. absenken'], bw: ['Wadenheben mit gebeugtem Knie', '12–25 je Seite', 'Knie bleibt gebeugt, 3 Sek. absenken'] } },
       { id: 'sldl', sets: 2, block: 'Läufer-Block · 2 Runden', v: { kb: ['Einbeiniges Kreuzheben', '6–10 je Seite', 'Erst ohne Gewicht testen'], bw: ['Standwaage', '6–10 je Seite', 'Becken gerade halten'] } },
       { id: 'march', sets: 2, block: 'Läufer-Block · 2 Runden', v: { kb: ['Suitcase March', '20–30 Sek. je Seite', 'Kugel einseitig'], bw: ['Seitstütz', '20–30 Sek. je Seite', 'Auf Unterarm, Knie dürfen am Boden bleiben'] } },
       { id: 'swing', sets: 3, block: 'Finisher · EMOM 3 Minuten', emom: true, setLabel: 'Min.', band: '20', v: { kb: ['Kettlebell-Swing', '10–15 pro Minute', 'Nur saubere Wiederholungen'], band: ['Hüftheben mit Band', '12–20 pro Minute', 'Oben kurz halten'], bw: ['Hüftheben', '12–20 pro Minute', 'Oben kurz halten'] } }
@@ -182,8 +183,8 @@ const AA_SLOTS = [
   { id: 'split', sets: 3, block: 'Kraft · 3 Sätze', stages: ['Split Squat', 'Split Squat · Tempo 3-1-1', 'Bulgarian Split Squat', 'Bulgarian · Tempo 3-1-1'], v: { kb: ['Split Squat', '8–15 je Seite', 'Kugel vor der Brust'], band: ['Split Squat mit Band', '8–15 je Seite', 'Band unter dem vorderen Fuß'], bw: ['Split Squat', '8–15 je Seite', 'Hände an der Hüfte'] }, band: '20' },
   { id: 'sldl', sets: 3, block: 'Kraft · 3 Sätze', band: '20', v: { kb: ['Einbeiniges Kreuzheben', '6–10 je Seite', 'Erst ohne Gewicht testen'], band: ['Einbeiniges Kreuzheben mit Band', '6–10 je Seite', 'Band unter dem Standfuß'], bw: ['Standwaage', '6–10 je Seite', 'Becken gerade halten'] } },
   { id: 'row', sets: 3, block: 'Kraft · 3 Sätze', band: '20', stages: ['Normal', 'Tempo 3-1-1'], v: { kb: ['Einarmiges Rudern', '8–15 je Seite', 'Aufrechte Haltung auch auf den letzten Kilometern'], band: ['Rudern mit Band', '8–15 je Seite', 'Band unter dem vorderen Fuß'], bw: ['Y-T-W in Bauchlage', '8–12 je Position', 'Arme anheben, Blick zum Boden'] } },
-  { id: 'calf', sets: 2, block: 'Läufermuskeln · 2 Runden', band: '20', v: { kb: ['Einbeiniges Wadenheben', '8–15 je Seite', 'Langsam absenken'], band: ['Einbeiniges Wadenheben mit Band', '8–15 je Seite', 'Band unter dem Fußballen'], bw: ['Einbeiniges Wadenheben', '8–15 je Seite', 'Langsam absenken'] } },
-  { id: 'soleus', sets: 2, block: 'Läufermuskeln · 2 Runden', band: '20', v: { kb: ['Wadenheben mit gebeugtem Knie', '8–15 je Seite', 'Knie bleibt die ganze Zeit gebeugt'], band: ['Wadenheben mit gebeugtem Knie und Band', '8–15 je Seite', 'Band unter dem Fußballen, Knie gebeugt'], bw: ['Wadenheben mit gebeugtem Knie', '8–15 je Seite', 'Knie bleibt gebeugt, langsam absenken'] } },
+  { id: 'calf', sets: 3, block: 'Waden · 3 Sätze', rest: 45, band: '20', v: { kb: ['Einbeiniges Wadenheben', '12–25 je Seite', '3 Sek. absenken'], band: ['Einbeiniges Wadenheben mit Band', '12–25 je Seite', 'Band unter dem Fußballen'], bw: ['Einbeiniges Wadenheben', '12–25 je Seite', '3 Sek. absenken'] } },
+  { id: 'soleus', sets: 3, block: 'Waden · 3 Sätze', rest: 45, band: '20', v: { kb: ['Wadenheben mit gebeugtem Knie', '12–25 je Seite', 'Knie bleibt gebeugt, 3 Sek. absenken'], band: ['Wadenheben mit gebeugtem Knie und Band', '12–25 je Seite', 'Band unter dem Fußballen, Knie gebeugt'], bw: ['Wadenheben mit gebeugtem Knie', '12–25 je Seite', 'Knie bleibt gebeugt, 3 Sek. absenken'] } },
   // ab 1.15 alle wichtigen Laufmuskeln: Gesäß seitlich – Hip Drop gegen die absinkende Hüfte (Bramah et al. 2018: bei verletzten Läufern am
   // stärksten auffällig) – und Schienbein (bremst beim Aufsetzen und bergab)
   { id: 'abd', sets: 2, block: 'Läufermuskeln · 2 Runden', band: '10', v: { kb: ['Hip Drop mit Kettlebell', '12–15 je Seite', 'Becken bleibt beim Laufen gerade'], band: ['Clamshells mit Band', '12–15 je Seite', 'Gesäß seitlich – hält das Becken gerade'], bw: ['Hip Drop', '15 je Seite', 'Becken bleibt beim Laufen gerade'] } },
@@ -206,11 +207,11 @@ PLANS.aa = {
     const r = aaRace(); if (!r) return aaShown(T('Kraft speziell für dein Jahreshighlight – erscheint, sobald ein AA-Rennen ansteht.', 'Strength made for your season highlight – appears as soon as an AA race is coming up.'));
     const f = [T('alle wichtigen Laufmuskeln – Oberschenkel vorne und hinten, Gesäß auch seitlich, Wade und Soleus, Schienbein, Hüftbeuger, Rumpf und oberer Rücken', 'all key running muscles – front and back of the thighs, glutes including the side, calf and soleus, shin, hip flexors, core and upper back'), raceKm(r) >= 15 ? T('Ausdauer in den Waden für die letzten Kilometer', 'endurance in the calves for the last kilometres') : T('Hüftpower fürs Tempo', 'hip power for speed')];
     if (r.trail) f.push(T('seitliche Stabilität und Gleichgewicht für Wurzeln und bergab', 'lateral stability and balance for roots and downhills')); else if (r.dark) f.push(T('Gleichgewicht, weil du im Dunkeln weniger siehst', 'balance, because you see less in the dark'));
-    return aaShown(T(`Speziell für ${r.name} (${raceLabel(r)}): ${f.join(', dazu ')}. Aufwärmen mit Mobility für Sprunggelenk, Hüfte und Brustwirbelsäule, im Cooldown Dehnen und Mobility. Wiederholungen je Satz eintragen – erst Wiederholungen steigern (bis 15), dann Tempo 3-1-1, dann schwerere Stufe oder mehr Gewicht. In den Wochen vor dem Rennen halten statt steigern.`,
-      `Made for ${r.name} (${raceLabel(r)}): ${f.join(', plus ')}. Warm-up with mobility for ankles, hips and upper back, stretching and mobility in the cool-down. Enter reps per set – first increase reps (up to 15), then tempo 3-1-1, then a harder stage or more weight. In the weeks before the race maintain instead of increasing.`));
+    return aaShown(T(`Speziell für ${r.name} (${raceLabel(r)}): ${f.join(', dazu ')}. Aufwärmen mit Mobility für Sprunggelenk, Hüfte und Brustwirbelsäule, im Cooldown Dehnen und Mobility. Wiederholungen je Satz eintragen – danach läuft die Satzpause. Erst Wiederholungen steigern (bis 15, Waden bis 25), dann Tempo 3-1-1, dann schwerere Stufe oder mehr Gewicht. In den Wochen vor dem Rennen halten statt steigern.`,
+      `Made for ${r.name} (${raceLabel(r)}): ${f.join(', plus ')}. Warm-up with mobility for ankles, hips and upper back, stretching and mobility in the cool-down. Enter reps per set – then the rest between sets runs. First increase reps (up to 15, calves up to 25), then tempo 3-1-1, then a harder stage or more weight. In the weeks before the race maintain instead of increasing.`));
   }, set intro(v) { /* dynamisch */ },
   get slots() { const r = aaRace(); return r ? AA_SLOTS.filter(sl => aaFits(sl, r)) : AA_SLOTS; },
-  get durations() { return [6, Math.round(this.slots.length * 3.4), 8]; },
+  get durations() { return [6, Math.round(this.slots.reduce((a, sl) => a + sl.sets, 0) * 1.4), 8]; }, // ca. 1,4 Min. je Satz mit Pause
   // ab 1.15 die eierlegende Wollmilchsau: Aufwärmen als Mobility für Sprunggelenk, Hüfte und Brustwirbelsäule (6 Min.),
   // Cooldown als Dehnen plus Mobility (8 Min.) – Hüftbeuger, hintere Oberschenkel, Wade, Soleus, Gesäß, tiefe Hocke, Hüftrotation, Brustwirbelsäule
   warmup: [['0:30', 'Marschieren auf der Stelle'], ['0:30 × 2', 'Knie-zur-Wand'], ['0:30 × 2', 'Beinpendel vor/zurück'], ['0:30 × 2', 'Beinpendel seitlich'], ['0:30 × 2', 'Hüft-CARs im Stand'], ['0:45', 'Hüftbeuge ohne Gewicht'], ['0:45', 'Ausfallschritt mit Rotation']],
@@ -483,20 +484,21 @@ const PACE_RACE = { cut: [480, 420, 390, 375, 360], step: 10, rest: 60, levels: 
 
 /* Laufen → Plan: Vorbereitung auf A-Rennen (und B-Rennen außerhalb eines A-Blocks). B-Rennen im A-Block und C-Rennen laufen im Plan mit,
    ohne eigenen Block (im Code: B = prio 'M', C = prio 'B').
-   phases: Wochen je Phase, die Rennwoche zählt zum Tapering. longPeak/weekPeak: Ziel-Longrun bzw. Wochen-km am Ende der
+   phases: Wochen je Phase, die Rennwoche zählt zum Tapering. Tapering ab 1.15 nach Bosquet et al. 2007: im Schnitt 41–60 % weniger
+   Umfang, Tempo und Häufigkeit bleiben; in der Rennwoche zählt wk ohne das Rennen (die Renn-km kommen dazu). longPeak/weekPeak: Ziel-Longrun bzw. Wochen-km am Ende der
    spezifischen Phase für Hobbyläufer mit 3–4 Läufen pro Woche. taper/recover: Anteil der Spitzenwerte je Woche
    (long 0 = kein Longrun). Steigerung höchstens 10 % pro Woche, nach drei Aufbauwochen eine Entlastungswoche. */
 const BILLAT_3030 = 'Intervall: Billat 30/30 – 12 × 30 Sek. zügig, je 30 Sek. traben';
 const SEASON = {
   dist: {
     '5k': { label: '5 km', km: 5, phases: { base: 2, build: 3, spec: 2, taper: 1 }, minWeeks: 6, longPeak: 14, weekPeak: 30,
-      taper: [{ wk: 0.7 }], recover: [{ wk: 0.7, long: 0.7 }] },
+      taper: [{ wk: 0.5 }], recover: [{ wk: 0.7, long: 0.7 }] },
     '10k': { label: '10 km', km: 10, phases: { base: 3, build: 3, spec: 3, taper: 1 }, minWeeks: 6, longPeak: 16, weekPeak: 35,
-      taper: [{ wk: 0.7 }], recover: [{ wk: 0.7, long: 0.7 }] },
+      taper: [{ wk: 0.5 }], recover: [{ wk: 0.7, long: 0.7 }] },
     hm: { label: 'Halbmarathon', km: 21.0975, phases: { base: 4, build: 4, spec: 3, taper: 2 }, minWeeks: 8, longPeak: 20, weekPeak: 45,
-      taper: [{ wk: 0.8, long: 0.7 }, { wk: 0.6 }], recover: [{ wk: 0.5, long: 0.4 }, { wk: 0.75, long: 0.65 }] },
+      taper: [{ wk: 0.7, long: 0.7 }, { wk: 0.4 }], recover: [{ wk: 0.5, long: 0.4 }, { wk: 0.75, long: 0.65 }] },
     marathon: { label: 'Marathon', km: 42.195, phases: { base: 6, build: 6, spec: 4, taper: 3 }, minWeeks: 12, longPeak: 30, weekPeak: 55,
-      taper: [{ wk: 0.8, long: 0.7 }, { wk: 0.65, long: 0.5 }, { wk: 0.45 }], recover: [{ wk: 0.3, long: 0 }, { wk: 0.5, long: 0.4 }, { wk: 0.7, long: 0.6 }] }
+      taper: [{ wk: 0.75, long: 0.7 }, { wk: 0.6, long: 0.5 }, { wk: 0.4 }], recover: [{ wk: 0.3, long: 0 }, { wk: 0.5, long: 0.4 }, { wk: 0.7, long: 0.6 }] }
   },
   // Spitzenwerte nach Zielzeit (upTo in Sekunden, von schnell nach langsam). Ohne Zielzeit gelten longPeak/weekPeak oben.
   levels: {
@@ -787,8 +789,8 @@ const EXTRA = {
   },
   run: {
     split: { band: ['Split Squat mit Band', '8–15 je Seite', 'Band unter dem vorderen Fuß'], _band: '20' },
-    calf: { band: ['Einbeiniges Wadenheben mit Band', '8–15 je Seite', 'Band unter dem Fußballen'], _band: '20' },
-    soleus: { band: ['Wadenheben mit gebeugtem Knie und Band', '8–15 je Seite', 'Band unter dem Fußballen, Knie gebeugt'], _band: '20' },
+    calf: { band: ['Einbeiniges Wadenheben mit Band', '12–25 je Seite', 'Band unter dem Fußballen'], _band: '20' },
+    soleus: { band: ['Wadenheben mit gebeugtem Knie und Band', '12–25 je Seite', 'Band unter dem Fußballen, Knie gebeugt'], _band: '20' },
     sldl: { band: ['Einbeiniges Kreuzheben mit Band', '6–10 je Seite', 'Band unter dem Standfuß'], _band: '20' },
     march: { band: ['Suitcase March mit Band', '20–30 Sek. je Seite', 'Band unter dem Fuß, Ende seitlich halten'], _band: '20' }
   },
@@ -988,12 +990,18 @@ PREP.mat.push('Dead Bug mit Kurzhantel', 'Floor Press mit Kurzhanteln', 'Pullove
 const APP_VERSION = '1.15';
 // Ein Eintrag pro Tag: Änderungen desselben Tages kommen in den Eintrag des Tages (aka = frühere ids für „schon gesehen“)
 const CHANGELOG = [
-  { id: '2026-11-30', date: '2026-11-30', version: '1.15', title: 'Highlight-Plan mit allen Laufmuskeln, Hip Drop, tiefe Hocke', items: [
+  { id: '2026-11-30', date: '2026-11-30', version: '1.15', title: 'Highlight-Plan, Satzpause, Wochenbelastung, Tapering', items: [
     ['Highlight-Plan: alle Laufmuskeln und Mobility', 'Der Kraftplan fürs Jahreshighlight deckt jetzt alle wichtigen Laufmuskeln ab – für jede Distanz auch Gesäß seitlich (Hip Drop), Schienbein, Soleus sowie Rumpf und Hüftbeuger. Das Aufwärmen ist Mobility für Sprunggelenk, Hüfte und Brustwirbelsäule (6 Min.), der Cooldown Dehnen plus Mobility (8 Min.).', 'neu'],
     ['Hip Drop gegen die absinkende Hüfte', 'Neue Übung Hip Drop, mit 10-Sekunden-Test in der Anleitung: Sinkt beim Stehen auf einem Bein die Hüfte auf der freien Seite ab, passiert das beim Laufen bei jedem Schritt – bei verletzten Läufern war das am auffälligsten (Bramah et al. 2018). Steht im Highlight-Plan und in Mobility → Läufer → Hüfte (2–3 × pro Woche). Dazu Schienbeinheben mit Kugel oder Band.', 'neu'],
     ['Tiefe Hocke', 'Unter Mobility → Alltag gibt es die Einheit „Tiefe Hocke“ (10 Min.): erst Sprunggelenke und Hüfte lockern, dann in drei Stufen in die Hocke – mit Halt, mit Kugel als Gegengewicht, frei.', 'neu'],
     ['Mehr Mobility im Cooldown', 'Alle Kraftpläne haben im Cooldown jetzt Mobility: überall 1 Minute tiefe Hocke, dazu je nach Plan 90/90-Hüftrotation, Rotation der Brustwirbelsäule oder Knie zur Wand. Die Cooldowns werden dadurch 1–2 Minuten länger.', 'ux'],
-    ['Hüft-CARs im Stand', 'Neue Übung: Hüft-CARs im Stand – auf einem Bein das Knie heben, nach außen öffnen und hinten herum zurück, das Becken bleibt ruhig. Mobilisiert die Hüfte ohne Boden und trainiert nebenbei das Gleichgewicht. Im Aufwärmen des Highlight-Plans und unter Mobility → Übungen → Hüfte.', 'neu']
+    ['Hüft-CARs im Stand', 'Neue Übung: Hüft-CARs im Stand – auf einem Bein das Knie heben, nach außen öffnen und hinten herum zurück, das Becken bleibt ruhig. Mobilisiert die Hüfte ohne Boden und trainiert nebenbei das Gleichgewicht. Im Aufwärmen des Highlight-Plans und unter Mobility → Übungen → Hüfte.', 'neu'],
+    ['Satzpause statt Gesamtzeit', 'Bei „Kraft für Läufer“ und im Highlight-Plan läuft im Kraftteil keine Gesamtzeit mehr ab. Stattdessen startet nach jedem eingetragenen Satz die Satzpause mit Ton und 3-2-1: im Kraft-Block 90 Sekunden, sonst 45 – sie steht über jedem Block. „Pause beenden“ verkürzt sie, „⏱ Satzpause“ startet sie von Hand. Zum Cooldown geht es, wenn du fertig bist.', 'neu'],
+    ['Waden: 3 Sätze bis 25', 'Wadenheben und Soleus haben einen eigenen Block mit 3 Sätzen und 12–25 Wiederholungen, 3 Sekunden absenken. Mit 12 kg war bei 15 Wiederholungen schnell Schluss – 25 einbeinige gelten als Normwert.', 'neu'],
+    ['Schwerste Kugel erreicht', 'Schaffst du alle Sätze mit deiner schwersten Kugel, schlägt die App nicht mehr „Mehr Gewicht“ vor, sondern schweres Training im Gym oder eine schwerere Kugel – schweres Krafttraining verbessert die Laufökonomie am deutlichsten.', 'ux'],
+    ['Kurse richtig einordnen', 'Heißt ein Kurs Hyrox, Blaze, Cyclone, HIIT o. Ä., ist er beim Eintragen gleich als „hart“ markiert (abwählbar). Nach einem harten Kurs heißt es auch beim Longrun „bewusst locker“, und „wechselnd“ legt keine Beinpläne direkt neben einen Kurs oder auf den Tag vor dem Longrun.', 'neu'],
+    ['Wochenbelastung im Blick', 'Im Profil warnt die App jetzt bei mehr als 3 harten Einheiten pro Woche, ohne Ruhetag, bei Beintraining zu Hause direkt neben einem Kurs, bei zwei Kursen hintereinander (einer davon hart) und wenn ein harter Kurs nicht als hart markiert ist.', 'neu'],
+    ['Tapering nach Studienlage', 'Vor dem Rennen sinkt der Umfang jetzt im Schnitt um 40–60 % bei gleichem Tempo – vorher bei 5 und 10 km nur um 30 %. In der Rennwoche zählt das Rennen zu den Wochen-km dazu: Beim Marathon stand vorher „Woche 25 km“, obwohl das Rennen allein 42 km hat.', 'bug']
   ] },
   { id: '2026-11-29', date: '2026-11-29', version: '1.14', title: 'Jahreshighlight mit eigenem Kraftplan, Schlüssel-Longruns', items: [
     ['Jahreshighlight (AA)', 'Bei den Rennen gibt es jetzt AA – Jahreshighlight: dein wichtigstes Rennen des Jahres. Davon gibt es nur eines je Jahr – wählst du ein zweites, wird das alte zu A. Andere A-Rennen in seinem Block plant die App dort wie B-Rennen mit: Das Highlight gewinnt, so wie A gegen B.', 'neu'],

@@ -107,7 +107,7 @@ test('Jahreshighlight: Wechsel nach Phase – Grundlage, Aufbau, spezifisch, Tap
   expect(r.phases).toEqual(['base', 'build', 'spec', 'taper', 'taper/a', 'recover']);
   expect(r.base).toEqual(['aa', 'wed', 'sun']); // eigener Plan fürs Highlight statt Läufer
   expect(r.base2).toEqual(r.base); // jede Woche dieselbe gezielte Reihenfolge
-  expect(r.build).toEqual(['aa', 'sun', 'mini']);
+  expect(r.build).toEqual(['aa', 'sun', 'core']); // Sa vor dem Longrun: ohne Beine (ab 1.15)
   expect(r.spec).toEqual(['aa', 'core', 'sun']);
   expect(r.taper).toEqual(['sun', 'core', 'standcore']);
   expect(r.race).toEqual(['office', 'standcore']);
