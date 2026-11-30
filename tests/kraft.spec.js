@@ -35,14 +35,16 @@ test('keine Übung doppelt in einem Plan – bei jeder Geräte-Auswahl', async (
   expect(dupes).toEqual([]);
 });
 
-test('Kettlebell: Holzhacker im Ganzkörper-Zirkel, Pullover im Oberkörper', async ({ page }) => {
+test('Kettlebell: Holzhacker im Ganzkörper-Zirkel, Pullover im Oberkörper; mit Kugel und Band gemischt', async ({ page }) => {
   const names = await page.evaluate(() => {
     gear = { kb: true, band: true, bw: true };
     const all = [exList('wed').map(x => x.name), exList('sun').map(x => x.name)];
     gear = { kb: true, band: false, bw: false };
-    return all.concat([exList('sun').map(x => x.name)]);
+    return all.concat([exList('sun').map(x => x.name), exList('wed').map(x => x.name)]);
   });
-  expect(names[0]).toContain('Holzhacker mit Kettlebell');
+  // ab 1.15: Kugel und Band zusammen – das Band dort, wo es gleichwertig oder besser ist (Holzhacker, Rudern, Trizeps), die Kugel bei Swing, Goblet, Halo
+  expect(names[0]).toEqual(expect.arrayContaining(['Holzhacker mit Band', 'Rudern mit Band', 'Trizeps mit Band', 'Kettlebell-Swing', 'Kniebeugen (Goblet)', 'Halo um den Kopf']));
+  expect(names[3]).toContain('Holzhacker mit Kettlebell');
   expect(names[1]).toContain('Kettlebell-Pullover');
   expect(names[1]).toContain('Liegestütze erhöht');
   expect(names[2]).toEqual(expect.arrayContaining(['Kettlebell-Pullover', 'Squeeze Press am Boden', 'Floor Press']));

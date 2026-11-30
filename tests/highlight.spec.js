@@ -108,7 +108,7 @@ test('Eigener Kraftplan fürs Highlight: nur mit AA-Rennen, heißt wie das Renne
   expect(r.road.intro).toMatch(/^Speziell für Cardiff Halbmarathon \(Halbmarathon\): alle wichtigen Laufmuskeln – .*, dazu Ausdauer in den Waden für die letzten Kilometer\. Aufwärmen mit Mobility/);
   expect(r.trail.slots).toEqual(['split', 'sldl', 'row', 'calf', 'soleus', 'abd', 'shin', 'lateral', 'balance', 'march', 'swing']);
   expect(r.trail.intro).toContain('dazu Hüftpower fürs Tempo, dazu seitliche Stabilität und Gleichgewicht für Wurzeln und bergab');
-  expect(r.trail.names).toEqual(expect.arrayContaining(['Einbeinstand mit Kettlebell', 'Hip Drop mit Kettlebell', 'Schienbeinheben mit Kettlebell']));
+  expect(r.trail.names).toEqual(expect.arrayContaining(['Einbeinstand mit Kettlebell', 'Hip Drop mit Kettlebell', 'Schienbeinheben mit Band', 'Rudern mit Band'])); // Band zuerst ab 1.15
   expect(r.past).toBe(false);
   // in der Kraft-Auswahl und bei den Plänen je Krafttag
   await page.evaluate(() => { races = [{ id: 'c', name: 'Cardiff Halbmarathon', date: '2027-03-07', dist: 'hm', prio: 'A', goal: null, km: null, top: true }]; persistRaces(); profile.week.strength = [3]; persistProfile(); renderAll(); showArea('kraft'); });

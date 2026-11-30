@@ -182,13 +182,13 @@ PLANS.standcore = {
 const AA_SLOTS = [
   { id: 'split', sets: 3, block: 'Kraft · 3 Sätze', stages: ['Split Squat', 'Split Squat · Tempo 3-1-1', 'Bulgarian Split Squat', 'Bulgarian · Tempo 3-1-1'], v: { kb: ['Split Squat', '8–15 je Seite', 'Kugel vor der Brust'], band: ['Split Squat mit Band', '8–15 je Seite', 'Band unter dem vorderen Fuß'], bw: ['Split Squat', '8–15 je Seite', 'Hände an der Hüfte'] }, band: '20' },
   { id: 'sldl', sets: 3, block: 'Kraft · 3 Sätze', band: '20', v: { kb: ['Einbeiniges Kreuzheben', '6–10 je Seite', 'Erst ohne Gewicht testen'], band: ['Einbeiniges Kreuzheben mit Band', '6–10 je Seite', 'Band unter dem Standfuß'], bw: ['Standwaage', '6–10 je Seite', 'Becken gerade halten'] } },
-  { id: 'row', sets: 3, block: 'Kraft · 3 Sätze', band: '20', stages: ['Normal', 'Tempo 3-1-1'], v: { kb: ['Einarmiges Rudern', '8–15 je Seite', 'Aufrechte Haltung auch auf den letzten Kilometern'], band: ['Rudern mit Band', '8–15 je Seite', 'Band unter dem vorderen Fuß'], bw: ['Y-T-W in Bauchlage', '8–12 je Position', 'Arme anheben, Blick zum Boden'] } },
+  { id: 'row', sets: 3, block: 'Kraft · 3 Sätze', band: '20', order: ['band', 'kb', 'bw'], stages: ['Normal', 'Tempo 3-1-1'], v: { kb: ['Einarmiges Rudern', '8–15 je Seite', 'Aufrechte Haltung auch auf den letzten Kilometern'], band: ['Rudern mit Band', '8–15 je Seite', 'Band unter dem vorderen Fuß'], bw: ['Y-T-W in Bauchlage', '8–12 je Position', 'Arme anheben, Blick zum Boden'] } },
   { id: 'calf', sets: 3, block: 'Waden · 3 Sätze', rest: 45, band: '20', v: { kb: ['Einbeiniges Wadenheben', '12–25 je Seite', '3 Sek. absenken'], band: ['Einbeiniges Wadenheben mit Band', '12–25 je Seite', 'Band unter dem Fußballen'], bw: ['Einbeiniges Wadenheben', '12–25 je Seite', '3 Sek. absenken'] } },
   { id: 'soleus', sets: 3, block: 'Waden · 3 Sätze', rest: 45, band: '20', v: { kb: ['Wadenheben mit gebeugtem Knie', '12–25 je Seite', 'Knie bleibt gebeugt, 3 Sek. absenken'], band: ['Wadenheben mit gebeugtem Knie und Band', '12–25 je Seite', 'Band unter dem Fußballen, Knie gebeugt'], bw: ['Wadenheben mit gebeugtem Knie', '12–25 je Seite', 'Knie bleibt gebeugt, 3 Sek. absenken'] } },
   // ab 1.15 alle wichtigen Laufmuskeln: Gesäß seitlich – Hip Drop gegen die absinkende Hüfte (Bramah et al. 2018: bei verletzten Läufern am
   // stärksten auffällig) – und Schienbein (bremst beim Aufsetzen und bergab)
   { id: 'abd', sets: 2, block: 'Läufermuskeln · 2 Runden', band: '10', v: { kb: ['Hip Drop mit Kettlebell', '12–15 je Seite', 'Becken bleibt beim Laufen gerade'], band: ['Clamshells mit Band', '12–15 je Seite', 'Gesäß seitlich – hält das Becken gerade'], bw: ['Hip Drop', '15 je Seite', 'Becken bleibt beim Laufen gerade'] } },
-  { id: 'shin', sets: 2, block: 'Läufermuskeln · 2 Runden', band: '10', v: { kb: ['Schienbeinheben mit Kettlebell', '12–15 je Seite', 'Schienbein – bremst beim Aufsetzen und bergab'], band: ['Schienbeinheben mit Band', '15–20 je Seite', 'Schienbein – bremst beim Aufsetzen und bergab'], bw: ['Schienbeinheben', '15–20 ×', 'Schienbein – bremst beim Aufsetzen und bergab'] } },
+  { id: 'shin', sets: 2, block: 'Läufermuskeln · 2 Runden', band: '10', order: ['band', 'bw', 'kb'], v: { kb: ['Schienbeinheben mit Kettlebell', '12–15 je Seite', 'Schienbein – bremst beim Aufsetzen und bergab'], band: ['Schienbeinheben mit Band', '15–20 je Seite', 'Schienbein – bremst beim Aufsetzen und bergab'], bw: ['Schienbeinheben', '15–20 ×', 'Schienbein – bremst beim Aufsetzen und bergab'] } },
   { id: 'lateral', only: ['trail'], sets: 2, block: 'Läufermuskeln · 2 Runden', band: '20', v: { kb: ['Seitlicher Ausfallschritt mit Kettlebell', '8–12 je Seite', 'Für Kurven, Wurzeln und Seitschritte'], band: ['Seitlicher Ausfallschritt mit Band', '8–12 je Seite', 'Band unter dem Fuß, der zur Seite geht'], bw: ['Seitlicher Ausfallschritt', '10–15 je Seite', 'Für Kurven, Wurzeln und Seitschritte'] } },
   { id: 'balance', only: ['trail', 'dark'], sets: 2, block: 'Läufermuskeln · 2 Runden', band: '10', v: { kb: ['Einbeinstand mit Kettlebell', '30 Sek. je Seite', 'Kugel auf der Seite des freien Beins'], band: ['Einbeinstand mit Band', '30 Sek. je Seite', 'Band unter dem Standfuß, Ende seitlich halten'], bw: ['Einbeinstand', '30 Sek. je Seite', 'Klappt es sicher: Augen zu'] } },
   { id: 'march', sets: 2, block: 'Läufermuskeln · 2 Runden', band: '20', v: { kb: ['Suitcase March', '20–30 Sek. je Seite', 'Rumpf seitlich und Hüftbeuger: Knie hoch, nicht kippen'], band: ['Suitcase March mit Band', '20–30 Sek. je Seite', 'Band unter dem Fuß, Ende seitlich halten'], bw: ['Seitstütz', '20–30 Sek. je Seite', 'Auf Unterarm, Knie dürfen am Boden bleiben'] } },
@@ -826,14 +826,14 @@ const PREP = {
 const BEST = {
   wed: {
     swing: [['kb', 'band', 'bw'], 'Der Swing trainiert Hüftstreckung und Kondition zugleich – Hüftheben ist die schonende Alternative.'],
-    hips: [['kb', 'band', 'bw'], 'Die Kugel gibt dem Holzhacker über die ganze Diagonale Last; das Band wirkt vor allem oben, ohne Gerät bleibt es Bewegungstraining.'],
+    hips: [['band', 'kb', 'bw'], 'Der Holzhacker mit Band ist die klassische Zugbewegung schräg durch den Rumpf und lässt sich über die Bandstärke steigern; die Kugel gibt über die ganze Diagonale Last, ohne Gerät bleibt es Bewegungstraining.'],
     halo: [['kb', 'band', 'bw'], 'Das Gewicht über Kopf fordert die Schulterkontrolle am stärksten; das Band öffnet die Schultern, Armkreisen ist die Variante ohne Gerät.'],
     squat: [['kb', 'band', 'bw'], 'Die Kugel vor der Brust hält den Oberkörper aufrecht und belastet auch unten in der Kniebeuge; das Band wirkt vor allem oben.'],
     lunge: [['kb', 'band', 'bw'], 'Zusatzgewicht erhöht den Reiz für Gesäß und Oberschenkel; die Kugel belastet über den ganzen Weg, das Band vor allem oben.'],
     march: [['kb', 'band', 'bw'], 'Mit Kettlebell der Slingshot: Der Rumpf muss die Kugel abbremsen – mehr Bewegung als Marschieren. Mit Band trainiert die einseitige Last den seitlichen Rumpf.'],
-    row: [['kb', 'band', 'bw'], 'Rudern mit Gewicht trifft den Rücken direkter als Y-T-W; das Band unter dem Fuß verrutscht leichter.'],
+    row: [['band', 'kb', 'bw'], 'Der breite Rückenmuskel ist stark: Das Band lässt sich bis über 12 kg hinaus steigern (Bänder kombinieren), die Kugel ist die Alternative; Y-T-W ohne Gerät trifft den Rücken weniger direkt.'],
     press: [['bw', 'band', 'kb'], 'Liegestütze bewegen einen großen Teil des Körpergewichts und fordern Rumpf und Brust stärker als 12 kg oder ein Band.'],
-    tri: [['kb', 'band', 'bw'], 'Gezielter Reiz für den Trizeps; enge Liegestütze sind die Alternative ohne Gerät.'],
+    tri: [['band', 'kb', 'bw'], 'Gezielter Reiz für den Trizeps – mit Band je Seite und fein steigerbar; die Kugel über Kopf ist gleichwertig, enge Liegestütze sind die Alternative ohne Gerät.'],
     curl: [['kb', 'band', 'bw'], 'Curl & Press verbindet Bizeps und Schulter in einer Bewegung; das Halten gegen das Handtuch ist die Notlösung.'],
     balance: [['bw', 'kb', 'band'], 'Im Zirkel unter Ermüdung zuerst ohne Gewicht – Gleichgewicht und saubere Hüftbeugung gehen vor Last.'],
     crunch: [['bw', 'kb', 'band'], 'Ohne Gerät am einfachsten sauber auszuführen; die Übergabe im Grätschsitz und der Dead Bug mit Band sind gleichwertige Rumpfübungen.']
@@ -841,13 +841,13 @@ const BEST = {
   tabata: {
     swing: [['kb', 'band', 'bw'], 'Der Swing ist die wirksamste Tabata-Übung für Hüfte und Puls.'],
     goblet: [['kb', 'band', 'bw'], 'Die Kugel vor der Brust erlaubt schnelle, saubere Wiederholungen.'],
-    row2: [['kb', 'band', 'bw'], 'Beidarmiges Rudern mit Gewicht lässt sich in 20 Sekunden zügig und sicher ausführen.'],
+    row2: [['band', 'kb', 'bw'], 'Rudern mit Band geht im Tabata-Tempo zügig und ohne Schwung aus dem Rücken; beidarmig mit der Kugel ist gleichwertig.'],
     press2: [['bw', 'kb', 'band'], 'Liegestütze sind im Tabata-Tempo die stärkste Druckübung.'],
     twist: [['bw', 'band', 'kb'], 'Bergsteiger bringen Rumpf und Puls hoch, ohne den Rücken unter Last zu drehen.']
   },
   run: {
     split: [['kb', 'band', 'bw'], 'Zusatzgewicht macht den Split Squat zum echten Kraftreiz; die Kugel belastet gleichmäßiger als das Band.'],
-    row: [['kb', 'band', 'bw'], 'Rudern mit Gewicht trifft den Rücken direkt.'],
+    row: [['band', 'kb', 'bw'], 'Der Rücken verträgt mehr als 12 kg: Das Band lässt sich weiter steigern (Bänder kombinieren), die Kugel ist die Alternative.'],
     press: [['bw', 'band', 'kb'], 'Liegestütze bewegen mehr Last als 12 kg und lassen sich über die Höhe der Erhöhung gut steigern.'],
     calf: [['kb', 'band', 'bw'], 'Gewicht in der Hand erhöht den Reiz für Wade und Achillessehne.'],
     soleus: [['kb', 'band', 'bw'], 'Gewicht in der Hand erhöht den Reiz für den Schollenmuskel; mit gebeugtem Knie trägt er die Last.'],
@@ -862,7 +862,7 @@ const BEST = {
     lateral: [['band', 'bw', 'kb'], 'Das Band gibt über die ganze Bewegung Widerstand. Mit 12 kg wäre Seitheben zu schwer – mit nur Kettlebell daher Halo.'],
     pull: [['band', 'kb', 'bw'], 'Pull-Aparts treffen die hintere Schulter gezielt – das Gegengewicht zu den Druckübungen.'],
     pullover: [['kb', 'band', 'bw'], 'Der Pullover trainiert den breiten Rückenmuskel und hält den Bauch gegen das Hohlkreuz; Rudern mit Band trifft den Rücken ähnlich, der Schwimmer ist die Variante ohne Gerät.'],
-    curl: [['kb', 'band', 'bw'], 'Bewegung mit Gewicht über den vollen Weg.'],
+    curl: [['band', 'kb', 'bw'], 'Bizepscurls mit Band über den vollen Weg, fein steigerbar; mit der Kugel gleichwertig.'],
     tri: [['kb', 'band', 'bw'], 'Gezielter Reiz für den Trizeps.'],
     deadbug: [['kb', 'band', 'bw'], 'Die Kugel über der Brust macht den Dead Bug deutlich fordernder.'],
     hold: [['kb', 'band', 'bw'], 'Mit Kettlebell die heiße Kartoffel: dynamisch statt nur halten. Mit Band hält die einseitige Last den seitlichen Rumpf; der Seitstütz ist die Alternative ohne Gerät.']
@@ -1004,7 +1004,8 @@ const CHANGELOG = [
     ['Tapering nach Studienlage', 'Vor dem Rennen sinkt der Umfang jetzt im Schnitt um 40–60 % bei gleichem Tempo – vorher bei 5 und 10 km nur um 30 %. In der Rennwoche zählt das Rennen zu den Wochen-km dazu: Beim Marathon stand vorher „Woche 25 km“, obwohl das Rennen allein 42 km hat.', 'bug'],
     ['Schmerz-Check nach Läufen', 'Neu unter Profil → Trainingswoche: Am Morgen nach einem Lauf fragt die Startseite kurz nach dem Schmerz – nach dem Lauf und heute Morgen, je 0–10. Bis 3 und am Morgen weg: grün, weiter wie geplant. 4–5, am Morgen noch da oder von Lauf zu Lauf steigend: gelb, der Plan hält den Umfang diese und nächste Woche. Ab 6 oder morgens ab 4: rot, diese Woche kein Tempo, dazu die Warnzeichen, bei denen du sofort pausieren solltest. Angelehnt an das Schmerz-Monitoring-Modell der Sportphysiotherapie.', 'neu'],
     ['Schienbeinheben mit Kettlebell richtig', 'Skizze und Anleitung korrigiert: Der Griff liegt auf dem Fußrücken, die Kugel hängt vor den Zehen – nicht auf dem Fuß. Dazu der Hinweis, leicht anzufangen.', 'bug'],
-    ['Hinweise für die Leiste', 'Seitlicher Ausfallschritt, Adduktoren-Dehnung und tiefe Hocke sagen jetzt, was bei Ziehen in der Leiste oder am Schambein zu tun ist: kleiner bzw. weniger weit, nur schmerzfrei.', 'ux']
+    ['Hinweise für die Leiste', 'Seitlicher Ausfallschritt, Adduktoren-Dehnung und tiefe Hocke sagen jetzt, was bei Ziehen in der Leiste oder am Schambein zu tun ist: kleiner bzw. weniger weit, nur schmerzfrei.', 'ux'],
+    ['Mit Kugel und Band gemischt', 'Hast du Kettlebell und Band dabei, nimmt die App nicht mehr fast nur die Kugel: Holzhacker, Rudern, Trizeps, Bizepscurls im Oberkörper-Plan und Rudern im Tabata kommen jetzt mit Band – das lässt sich über Bandstärken und Kombinationen weit über 12 kg steigern und bringt ähnlich viel Kraft wie freie Gewichte. Im Highlight-Plan Rudern und Schienbeinheben mit Band. Die Kugel bleibt vorne bei Swing, Goblet, Split Squat, Wade und Halo. Unter Geräte je Übung lässt sich jede Wahl ändern.', 'ux']
   ] },
   { id: '2026-11-29', date: '2026-11-29', version: '1.14', title: 'Jahreshighlight mit eigenem Kraftplan, Schlüssel-Longruns', items: [
     ['Jahreshighlight (AA)', 'Bei den Rennen gibt es jetzt AA – Jahreshighlight: dein wichtigstes Rennen des Jahres. Davon gibt es nur eines je Jahr – wählst du ein zweites, wird das alte zu A. Andere A-Rennen in seinem Block plant die App dort wie B-Rennen mit: Das Highlight gewinnt, so wie A gegen B.', 'neu'],
