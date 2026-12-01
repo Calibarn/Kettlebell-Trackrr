@@ -2126,7 +2126,8 @@ function keyLong(x) {
     return T(`Wechsel-km: ${w} km einlaufen, dann ${m} × 1 km im ${rp}, dazwischen je 1 km locker, Rest locker`, `Alternating km: ${w} km warm-up, then ${m} × 1 km at ${rp}, 1 km easy between each, rest easy`); }
   return null;
 }
-function weekLongNote(x) {
+function weekLongNote(x) { const s = weekLongNoteBase(x), g = gelTest(x); return g ? (s ? `${s} · ${g}` : g) : s; }
+function weekLongNoteBase(x) {
   if (x.a) return T('kein Longrun – Rennwoche', 'no long run – race week');
   if (x.bLong) return T(`${x.bRace.name} ersetzt den Longrun`, `${x.bRace.name} replaces the long run`);
   if (x.noLong) return T('kein Longrun', 'no long run');
@@ -3022,6 +3023,54 @@ function hrAt(f) {
   const i = Math.min(3, Math.max(0, Math.floor((f - 0.5) / 0.1 + 1e-9)));
   return Math.round(z[i] + (f - 0.5 - 0.1 * i) / 0.1 * (z[i + 1] - z[i]));
 }
+/* Verpflegung im Rennen (ab 1.16), nach den Empfehlungen von ACSM und IOC: bis ca. 75 Min. unterwegs nichts nötig; 75–150 Min. 30–60 g
+   Kohlenhydrate pro Stunde – ein Gel (ca. 25 g) alle 25 Min., das erste nach 25 Min., keins mehr in den letzten 20 Min.; ab 150 Min. 60–90 g
+   pro Stunde – alle 20 Min. Koffein wirkt nach 30–60 Min.: aufs Gel bei etwa 60 % der Zeit, spätestens 40 Min. vor dem Ziel.
+   Auffüllen: ab 75 Min. am Vortag ca. 7 g pro kg, ab 150 Min. zwei Tage je 8–10 g pro kg – gerechnet mit höchstens 80 kg. Die g/kg-Werte
+   stammen von schlanken Athleten; mit dem vollen Gewicht schwerer Läufer kämen unrealistische Mengen heraus (Faustwert). */
+const FUEL = { gel: 25, every: 25, everyLong: 20, mid: 75, long: 150, last: 20, cafBefore: 40, refMax: 80 };
+// geplante Rennzeit in Sekunden: Prognose (langsames Ende) bzw. Ziel – das Langsamere; Pace Race ohne Plan
+function raceSecs(r, tp = trainingPaces()) {
+  if (r.fmt === 'pace' || !SEASON.dist[r.dist]) return null;
+  const rp = racePred(r, tp), pred = rp ? rp[1] : null, goal = r.fmt === 'wfl' ? carTime(raceKm(r)) : r.goal || null;
+  return pred && goal ? Math.max(pred, goal) : pred || goal;
+}
+function fuelPlan(km, secs) {
+  if (!(km > 0 && secs > 0)) return null;
+  const min = secs / 60, w = weights.length ? weights.at(-1).kg : null, ref = w ? Math.min(w, FUEL.refMax) : null;
+  const kind = min < FUEL.mid ? 'short' : min < FUEL.long ? 'mid' : 'long', every = kind === 'long' ? FUEL.everyLong : FUEL.every, ts = [];
+  if (kind !== 'short') for (let t = every; t <= min - FUEL.last; t += every) ts.push(t);
+  const ok = ts.filter(t => t <= min - FUEL.cafBefore), caf = ok.length ? ok.reduce((a, t) => Math.abs(t - min * 0.6) < Math.abs(a - min * 0.6) ? t : a) : null;
+  const at = t => Math.max(1, Math.round(t * 60 / (secs / km))), r10 = v => Math.round(v / 10) * 10;
+  return { kind, min, every, gels: ts.map(at), caf: caf === null ? null : at(caf), gph: ts.length ? Math.round(ts.length * FUEL.gel / (min / 60)) : 0,
+    carbs: ref ? (kind === 'long' ? [r10(ref * 8), r10(ref * 10)] : kind === 'mid' ? [r10(ref * 7)] : null) : null };
+}
+function fuelHtml(f, n) {
+  if (!f) return '';
+  const li = (h, t) => `<li><b>${h}</b> ${t}</li>`, perKg = g => T(`ca. ${g} g pro kg Körpergewicht (über 80 kg mit 80 rechnen)`, `about ${g} g per kg body weight (above 80 kg count 80)`);
+  const day = f.kind === 'long' ? (n === 2 ? T('Ab heute, 2 Tage:', 'From today, 2 days:') : n === 1 ? T('Heute, 2. Tag:', 'Today, day 2:') : T('2 Tage vorher:', '2 days before:')) : n === 1 ? T('Heute (Vortag):', 'Today (day before):') : T('Vortag:', 'Day before:');
+  const out = [];
+  if (f.kind === 'short') {
+    out.push(li(day, T('normal essen, abends ruhig Nudeln oder Reis – Auffüllen ist nicht nötig, hungern aber auch nicht.', 'eat normally, pasta or rice in the evening is fine – no need to load, but don’t go hungry either.')));
+    out.push(li(T('Frühstück:', 'Breakfast:'), T('2–3 h vor dem Start, kohlenhydratreich und bekannt – z. B. Toast mit Honig und eine Banane.', '2–3 h before the start, carb-rich and familiar – e.g. toast with honey and a banana.')));
+    out.push(li(T('Unterwegs:', 'During:'), T('nichts nötig, Wasser nach Durst. Koffein, wenn du es gewohnt bist: Kaffee oder Koffein-Gel 45–60 Min. vor dem Start.', 'nothing needed, water to thirst. Caffeine if you are used to it: coffee or a caffeine gel 45–60 min before the start.')));
+  } else {
+    const g = f.carbs ? (f.carbs[1] ? T(`je ca. ${f.carbs[0]}–${f.carbs[1]}\u00a0g`, `about ${f.carbs[0]}–${f.carbs[1]}\u00a0g each`) : T(`ca. ${f.carbs[0]}\u00a0g`, `about ${f.carbs[0]}\u00a0g`)) : perKg(f.kind === 'long' ? '8–10' : 7);
+    out.push(li(day, T(`Kohlenhydrate auffüllen, ${g} – z. B. Brötchen mit Marmelade, mittags und abends eine große Portion Nudeln oder Reis, dazu Bananen, Milchreis, Saftschorle. Abends wenig Ballaststoffe und Fett, kein Kaloriendefizit.`, `load up on carbs, ${g} – e.g. rolls with jam, a big portion of pasta or rice for lunch and dinner, plus bananas, rice pudding, juice spritzer. Little fibre and fat in the evening, no calorie deficit.`)));
+    out.push(li(T('Frühstück:', 'Breakfast:'), f.kind === 'long' ? T('3 h vor dem Start 150–200 g Kohlenhydrate, nur Bekanntes – z. B. 4 Toast mit Honig, Banane, Saft, dazu ein Milchreis.', '3 h before the start 150–200 g carbs, only familiar food – e.g. 4 slices of toast with honey, banana, juice, plus a rice pudding.') : T('2,5–3 h vor dem Start 100–150 g Kohlenhydrate, nur Bekanntes – z. B. 4 Toast mit Honig, eine Banane, ein Glas Saft.', '2.5–3 h before the start 100–150 g carbs, only familiar food – e.g. 4 slices of toast with honey, a banana, a glass of juice.')));
+    out.push(li(T('Unterwegs:', 'During:'), f.gels.length ? T(`${f.gels.length} Gels (je ca. 25 g) bei km ${f.gels.join(', ')} – etwa ${f.gph} g pro Stunde.${f.caf ? ` Das bei km ${f.caf} mit Koffein: Es wirkt nach 30–60 Min., also dann, wenn es zäh wird.` : ''} Wasser nach Durst.${f.kind === 'long' ? ' Statt Gels geht auch Sportgetränk. So viel verträgt nur ein geübter Magen – sonst lieber alle 25–30 Min.' : ''}`, `${f.gels.length} gels (about 25 g each) at km ${f.gels.join(', ')} – about ${f.gph} g per hour.${f.caf ? ` The one at km ${f.caf} with caffeine: it kicks in after 30–60 min, right when it gets tough.` : ''} Water to thirst.${f.kind === 'long' ? ' Sports drink instead of gels works too. Only a trained gut handles this much – otherwise every 25–30 min.' : ''}`) : T('Wasser nach Durst.', 'Water to thirst.')));
+    out.push(li(T('Vorher testen:', 'Test first:'), T('dieselben Gels und dasselbe Frühstück bei 2–3 Longruns – nichts Neues am Renntag. Nach dem Auffüllen zeigt die Waage 1–2 kg mehr: Wasser, das mit den Kohlenhydraten gespeichert wird, kein Fett.', 'the same gels and breakfast on 2–3 long runs – nothing new on race day. After loading the scale shows 1–2 kg more: water stored with the carbs, not fat.')));
+  }
+  return `<div class="rpfuel"><p class="rpfuelh">${T('Verpflegung', 'Fuelling')}</p><ul>${out.join('')}</ul></div>`;
+}
+// Longruns ab ca. 75 Min. in Aufbau und spezifischer Phase vor einem Rennen mit Gels: Verpflegung üben
+function gelTest(x) {
+  if (!x || x.a || x.bLong || x.noLong || !x.target || !['build', 'spec'].includes(x.phase)) return '';
+  const tp = trainingPaces(), L = kmRound(longSet[x.week] || x.long), rs = tp ? raceSecs(x.target, tp) : null;
+  if (!L || !rs || L * tp.easy[1] < FUEL.mid * 60) return '';
+  const f = fuelPlan(raceKm(x.target), rs); if (!f || !f.gels.length) return '';
+  return T(`Verpflegung üben: alle ${f.every} Min. ein Gel, wie im Rennen`, `practise fuelling: a gel every ${f.every} min, as in the race`);
+}
 function racePlan(r, today = localDay()) {
   if (r.fmt === 'pace' || !SEASON.dist[r.dist]) return null;
   const km = raceKm(r), tp = trainingPaces(today), z = profile.hr.z, wfl = r.fmt === 'wfl';
@@ -3079,7 +3128,8 @@ function racePlanHtml(p) {
   }
   if (p.trail) Object.assign(note, { mid: T('gleichmäßige Anstrengung – bergauf kleine Schritte', 'steady effort – short steps uphill'), hold: T('Anstrengung halten – ab hier wird’s zäh', 'hold the effort – this is where it gets tough') });
   const segs = p.segs ? `<ol class="rpsegs">${p.segs.map(s => `<li><span class="rpkm">km ${kmR(s.from)}–${kmR(s.to)}</span><span class="rpval"><span><b>${s.pace ? s.pace[0] === null ? T(`schneller als ${hms(s.pace[1])}`, `faster than ${hms(s.pace[1])}`) : `${hms(s.pace[0])}–${hms(s.pace[1])}` : T('nach Gefühl', 'by feel')}${s.pace ? ' /km' : ''}</b>${s.hr ? ` · <b>${T('Puls', 'HR')} ≤ ${s.hr}</b>` : ''}</span><small>${esc(note[s.kind])}</small></span></li>`).join('')}</ol>` : '';
-  return `<div class="rprace"><p class="rptitle"><b>${esc(r.name)}</b> <span class="prio prio-${prioCls(r)}">${prioBadge(r)}</span><small>${esc(raceWhen(r))} · ${esc(raceLabel(r))}</small></p><p class="rphead">${head}</p>${segs}</div>`;
+  const secs = p.none ? null : p.easy ? (p.segs[0].pace ? p.km * p.segs[0].pace[1] : null) : p.trail ? (p.tr ? p.tr[1] : p.goal) : p.time;
+  return `<div class="rprace"><p class="rptitle"><b>${esc(r.name)}</b> <span class="prio prio-${prioCls(r)}">${prioBadge(r)}</span><small>${esc(raceWhen(r))} · ${esc(raceLabel(r))}</small></p><p class="rphead">${head}</p>${segs}${fuelHtml(fuelPlan(p.km, secs), daysTo(r.date))}</div>`;
 }
 function racePlanCard(today = localDay()) {
   if (!mod('laufen')) return '';

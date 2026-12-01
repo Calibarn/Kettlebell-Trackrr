@@ -669,6 +669,11 @@ html[data-os=android] .infoi{border-color:var(--accent-ink);color:var(--accent-i
 .rpval{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
 .rpval b{font-weight:600}
 .rpval small{font-size:13px;color:var(--label2)}
+.rpfuel{border-top:.5px solid var(--sep);padding:8px 0 4px}
+.rpfuelh{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.02em}
+.rpfuel ul{list-style:none;margin:0;padding:0}
+.rpfuel li{margin:0 0 8px;font-size:14px;color:var(--label2);line-height:1.4}
+.rpfuel li b{color:var(--label);font-weight:600}
 .rpwatch{border-top:.5px solid var(--sep);padding:4px 0}
 .rpwatch p{margin:4px 0 8px;font-size:13px;color:var(--label2);line-height:1.4}
 .rpwatch .linkbtn{font-size:14px;padding:8px 0}
