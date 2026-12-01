@@ -745,3 +745,9 @@ html[data-os=android] .infoi{border-color:var(--accent-ink);color:var(--accent-i
 .advdoor.sel{outline:2px solid var(--accent);outline-offset:1px}
 .advtip{margin:10px 0 0;font-size:14px;color:var(--label2);line-height:1.4}
 .advtip b{color:var(--label);margin-right:4px}
+/* Krank (ab 1.16) und Schmerz-Check: Knöpfe in der Karte */
+#sickcard .sresact,#paincard .sresact,.sickpick .sresact{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-bottom:12px}
+.sickpick{border-top:.5px solid var(--sep);padding-top:10px;margin-top:4px}
+.sickpick .sickopts{justify-content:flex-start}
+.sickpick .sickopts .btn{white-space:normal;text-align:left}
+.sickrow{display:flex;align-items:center;border-top:.5px solid var(--sep);padding:10px 0 12px;margin-top:4px}

@@ -133,7 +133,10 @@ function normProfileCore(p) {
       strength,
       // Weitere Einheiten (bis 4): Tag, Art (easy = lockerer Lauf, quality = zweite Qualität, other = anderes wie Rad oder Kurs), Name; bis 1.0 ein Feld extraDay/extraName
       extras: normExtras(wk),
-      track: wk.track === true, painCheck: wk.painCheck === true, runner: wk.runner === 'beginner' || wk.runner === 'runner' ? wk.runner : null,
+      track: wk.track === true, painCheck: wk.painCheck === true,
+      // krank (ab 1.16): seit wann, bis wann (offen = noch krank) und wie (nur Hals oder Fieber/Körper)
+      sick: isObj(wk.sick) && isDay(wk.sick.from) && ['neck', 'body'].includes(wk.sick.level) && (wk.sick.to == null || (isDay(wk.sick.to) && wk.sick.to >= wk.sick.from)) ? { from: wk.sick.from, to: wk.sick.to || null, level: wk.sick.level } : null,
+      runner: wk.runner === 'beginner' || wk.runner === 'runner' ? wk.runner : null,
       strengthFixed: Array.isArray(wk.strengthFixed) ? [...new Set(wk.strengthFixed.filter(d => isWd(d) && strength.includes(d)))] : [],
       // fester Kraft-Plan je Krafttag (Wochentag → Plan); fehlt er, gilt der zuletzt genutzte Plan
       strengthPlan: isObj(wk.strengthPlan) ? Object.fromEntries(Object.entries(wk.strengthPlan).filter(([d, pk]) => strength.includes(Number(d)) && typeof pk === 'string' && (PLANS[pk] || pk === 'gym' || pk === 'rot'))) : {},
@@ -655,7 +658,7 @@ function progressNotes(e, prev) {
   return out;
 }
 function renderPlanHint() {
-  const h = sessionActive() ? null : strengthHold(), a = sessionActive() || h ? null : intervalAdvice(), el = $('planhint');
+  const sst = sessionActive() ? null : sickState(), h = sessionActive() ? null : sst ? (sst.phase === 'sick' && sst.level === 'body' ? T('Krank gemeldet: heute lieber kein Training – Erholung geht vor.', 'Reported sick: better no training today – recovery comes first.') : T('Erkältet oder Wiedereinstieg: nur leicht, z. B. Büro oder Stand-Core, kein Tabata oder AMRAP.', 'A cold or easing back in: only light, e.g. office or standing core, no Tabata or AMRAP.')) : strengthHold(), a = sessionActive() || h ? null : intervalAdvice(), el = $('planhint');
   el.classList.toggle('hide', !a && !h);
   el.innerHTML = h ? `<span>${esc(h)}</span>` : a ? `<span>↑ ${esc(a.text)}</span><button class="btn small primary" type="button" id="planhintbtn">${esc(a.btn)}</button>` : '';
 }
@@ -1330,6 +1333,25 @@ function painStatus(today = localDay()) {
   const red = recent.some(r => r.pain >= 6 || r.painAm >= 4);
   return { level: red ? 'red' : last.pain >= 4 || last.painAm >= 1 || rising ? 'yellow' : 'green', last, rising };
 }
+/* Krank (ab 1.16) nach der „Hals-Regel“ der Sportmedizin: nur oberhalb des Halses (Schnupfen, Halskratzen) → locker und kurz geht, kein
+   Tempo; Fieber, Gliederschmerzen, Husten oder Magen-Darm → kein Training (mit Fieber belastet Sport das Herz, Gefahr einer
+   Herzmuskelentzündung). Danach locker wieder einsteigen: nach „Fieber/Körper“ so viele lockere Tage, wie du krank warst (2–7), nach „Hals“
+   halb so viele (1–3). In dieser Zeit kein Tempo, Longrun etwa zwei Drittel, Kraft leicht, und der Plan steigert nicht. */
+const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const LIGHT_PLANS = ['office', 'standcore', 'sitcore', 'mini'];
+function sickState(d = localDay()) {
+  const sk = profile.week.sick; if (!sk || d < sk.from) return null;
+  if (!sk.to || d <= sk.to) return { phase: 'sick', level: sk.level, day: dayDiff(sk.from, d) + 1 };
+  const n = dayDiff(sk.from, sk.to) + 1, of = sk.level === 'body' ? Math.min(7, Math.max(2, n)) : Math.min(3, Math.max(1, Math.ceil(n / 2))), day = dayDiff(sk.to, d);
+  return day <= of ? { phase: 'return', level: sk.level, day, of } : null;
+}
+const sickOff = d => { const st = sickState(d); return !!st && st.phase === 'sick' && st.level === 'body'; };
+function sickText(st) {
+  if (!st) return '';
+  if (st.phase === 'return') return T(`Wieder einsteigen, Tag ${st.day} von ${st.of}: noch locker – kein Tempo, Longrun etwa zwei Drittel, Kraft leicht. Kommen Symptome zurück, wieder krank melden.`, `Easing back in, day ${st.day} of ${st.of}: still easy – no speed, long run about two thirds, light strength. If symptoms come back, report sick again.`);
+  if (st.level === 'neck') return T('Erkältet, nur oberhalb des Halses: locker und kurz geht, kein Tempo, keine Intervalle, keine Sauna. Kommen Fieber, Gliederschmerzen oder Husten dazu: Pause.', 'A cold, only above the neck: easy and short is fine, no speed, no intervals, no sauna. If fever, aching limbs or a cough come on top: rest.');
+  return T('Krank: kein Training, auch keine Sauna. Mit Fieber belastet Sport das Herz (Gefahr einer Herzmuskelentzündung). Viel trinken und schlafen, ein kurzer Spaziergang ist okay. Bei hohem Fieber, Atemnot oder Brustschmerzen ärztlich abklären.', 'Sick: no training, no sauna either. With a fever exercise strains the heart (risk of myocarditis). Drink and sleep a lot, a short walk is fine. With high fever, shortness of breath or chest pain see a doctor.');
+}
 const painHold = () => { const st = painStatus(); return !!st && st.level !== 'green'; };
 function painText(st) {
   if (!st) return '';
@@ -1876,7 +1898,7 @@ function seasonPlan(today = localDay(), opt = {}) {
   let L = opt.L0 !== undefined ? opt.L0 : R ? R.km : null, W = opt.W0 !== undefined ? opt.W0 : Ld.avg;
   // Aufbauwochen zählen ab der letzten tatsächlichen Entlastung (aus den eingetragenen Läufen), nicht ab heute
   let streak = opt.streak !== undefined ? opt.streak : buildStreak(start), peakL = L, peakW = W;
-  const hold = start === weekStart(localDay()) && painHold() ? 2 : 0; // Schmerz-Check gelb/rot: nicht steigern
+  const hold = start === weekStart(localDay()) && (painHold() || !!sickState()) ? 2 : 0; // Schmerz-Check gelb/rot oder krank: nicht steigern
   const grow = (v, cap) => v === null ? null : v >= cap ? v : Math.min(cap, v * (1 + SEASON.grow));
   weeks.forEach((x, i) => {
     const d = D(x.target.dist), p = x.phase, nextPh = weeks[i + 1] && weeks[i + 1].phase;
@@ -2110,7 +2132,13 @@ function weekLongNote(x) {
 // Im Urlaub ist jeder Krafttag ein Hotel-Tag (auch ein Kurs-Tag); „Gym/Kurs“ hat keinen App-Plan
 // „wechselnd“ (ab 1.13) braucht das Datum: dann kommt der Plan dran, der am längsten her ist
 const dayPlan = (d, date) => {
-  if (vacation()) return 'hotel'; const pk = profile.week.strengthPlan[d], day = date || addDays(weekStart(localDay()), dayIdx(d));
+  const day = date || addDays(weekStart(localDay()), dayIdx(d)), pk = dayPlanBase(d, day), st = pk ? sickState(day) : null;
+  if (!st) return pk;
+  if (st.phase === 'sick' && st.level === 'body') return null;
+  return LIGHT_PLANS.includes(pk) ? pk : LIGHT_PLANS.find(k => planOwned(k)) || pk; // ab 1.16: erkältet oder Wiedereinstieg → leicht
+};
+const dayPlanBase = (d, day) => {
+  if (vacation()) return 'hotel'; const pk = profile.week.strengthPlan[d];
   if (pk === 'rot') return rotPlan(day);
   if (!(pk && PLANS[pk] && planOwned(pk))) return null;
   // ab 1.15: in Tapering, Rennwoche und erster Erholungswoche auch feste Beinpläne gegen einen Plan ohne Beine tauschen
@@ -2250,6 +2278,16 @@ function weekSchedule(x) {
     it.sameDay = runs.some(HARD) ? 'hard' : 'easy'; it.base = it.detail;
     const tip = it.sameDay === 'hard' ? T('am selben Tag wie ein harter Lauf: danach, ohne schwere Beinübungen', 'same day as a hard run: afterwards, no heavy leg exercises') : T('am selben Tag wie ein Lauf: danach oder mit ein paar Stunden Abstand', 'same day as a run: afterwards or a few hours apart');
     it.detail = it.detail ? `${it.detail} · ${tip}` : tip;
+  }
+  // ab 1.16 krank: Fieber/Körper → alles entfällt; nur Hals oder Wiedereinstieg → locker, kurz, ohne Tempo, Kraft leicht, Kurs eher auslassen
+  for (const it of out) {
+    const st = sickState(addDays(x.week, dayIdx(it.d))); if (!st || it.done || it.kind === 'race') continue;
+    if (st.phase === 'sick' && st.level === 'body') { it.skip = true; it.sick = true; continue; }
+    const sn = st.phase === 'sick' ? T('erkältet', 'a cold') : T('Wiedereinstieg', 'easing back in');
+    if (['quality', 'quality2'].includes(it.kind)) Object.assign(it, { title: T('Locker laufen', 'Easy run'), detail: hrize(T(`locker, Zone 2, höchstens 30–40 Min. – ${sn}: kein Tempo`, `easy, Zone 2, at most 30–40 min – ${sn}: no speed`)), easy: true, sickEasy: true });
+    else if (it.kind === 'long' && it.km) Object.assign(it, { km: Math.round(it.km * 2 / 3 * 2) / 2, title: T(`Longrun ca. ${kmText(Math.round(it.km * 2 / 3 * 2) / 2)} km`, `Long run approx. ${kmText(Math.round(it.km * 2 / 3 * 2) / 2)} km`), detail: hrize(T(`locker, Zone 2 – ${sn}: etwa zwei Drittel`, `easy, Zone 2 – ${sn}: about two thirds`)), sickEasy: true });
+    else if (RUN(it)) it.detail = [it.detail, T(`${sn}: locker und kurz`, `${sn}: easy and short`)].filter(Boolean).join(' · ');
+    else if (it.kind === 'strength' && gymOn(it.d)) it.detail = [it.detail, T(`${sn}: Kurs lieber auslassen oder nur locker mitmachen`, `${sn}: better skip the class or join in only lightly`)].filter(Boolean).join(' · ');
   }
   return out.sort((a, b) => dayIdx(a.d) - dayIdx(b.d));
 }
@@ -2416,7 +2454,7 @@ function schedRows(x) {
     const race = it.kind === 'race' || it.kind === 'brace', open = track && !race && !it.done && !it.skip;
     const to = open && dayIdx(it.d) <= today ? catchUpDay(it, items) : null;
     const none = open && to === null && dayIdx(it.d) < today ? `<small class="moved">${T('kein passender Tag mehr frei – diese Woche einfach ausfallen lassen', 'no suitable day left – just skip it this week')}</small>` : '';
-    const note = it.skip ? `<small>${T('entfällt diese Woche', 'skipped this week')}</small>` : none + (it.from !== undefined ? `<small class="moved">${T(`verschoben von ${WD[it.from]}`, `moved from ${WD[it.from]}`)} · <button type="button" class="linkbtn" data-unmove="${it.key}">${T('rückgängig', 'undo')}</button></small>` : '') + (it.detail ? `<small>${esc(it.detail)}</small>` : '');
+    const note = it.sick ? `<small>${T('krank – entfällt', 'sick – skipped')}</small>` : it.skip ? `<small>${T('entfällt diese Woche', 'skipped this week')}</small>` : none + (it.from !== undefined ? `<small class="moved">${T(`verschoben von ${WD[it.from]}`, `moved from ${WD[it.from]}`)} · <button type="button" class="linkbtn" data-unmove="${it.key}">${T('rückgängig', 'undo')}</button></small>` : '') + (it.detail ? `<small>${esc(it.detail)}</small>` : '');
     const check = track && !race ? `<button type="button" class="schedcheck" data-done="${it.key}" aria-pressed="${!!it.done}" aria-label="${esc(it.title)} ${T('erledigt', 'done')}">${it.done ? '✓' : ''}</button>` : '';
     // „Entfällt“ erst nach Antippen der Zeile; „Wieder rein“ und der Nachhol-Vorschlag bleiben sichtbar
     const btns = race ? '' : (to !== null ? `<button type="button" class="btn small" data-move="${it.key}" data-to="${to}" aria-label="${T(`Auf ${WD_LONG[to]} verschieben`, `Move to ${WD_LONG[to]}`)}">${T(`→ ${WD[to]}`, `→ ${WD[to]}`)}</button>` : '') + (it.done || !(it.skip || schedPick === it.key) ? '' : `<button type="button" class="btn small" data-skip="${it.key}" data-week="${x.week}">${it.skip ? T('Wieder rein', 'Restore') : T('Entfällt', 'Skip')}</button>`);
@@ -2770,11 +2808,12 @@ const START_ICON = {
 const startIcon = (k, cls = '') => `<span class="sicon si-${k}${cls}" aria-hidden="true"><svg viewBox="0 0 24 24">${START_ICON[k]}</svg></span>`;
 // Was heute dran ist: aus dem Saisonplan (mit Abhaken/Verschieben), sonst aus den Tagen im Profil; dazu der Lauf-Einstieg
 function todayItems() {
-  const today = localDay(), wd = new Date(today + 'T12:00:00').getDay(), w = profile.week, out = [];
+  const today = localDay(), wd = new Date(today + 'T12:00:00').getDay(), w = profile.week, out = [], sk = sickState(today);
+  out.sick = sk; if (sk && sk.phase === 'sick' && sk.level === 'body') return out; // ab 1.16: krank → heute nichts
   const kraft = (pk = plan) => { const ex = exList(pk); return { kind: 'strength', title: `${T('Kraft', 'Strength')} · ${tr(PLANS[pk].tab)}`, detail: `${ex.length} ${T("Übungen", "exercises")} · ${Math.round(phaseSecs(pk, 1) / 60)} ${T("Min.", "min")}`, act: 'kraft', plan: pk, need: planNeeds(pk) }; };
   // Mobility-Tag: Routine des Tages
   // Sauna-Tag (oder heute schon eingetragen): mit Hinweis passend zum Training
-  const saunaItem = () => { const s = saunaOn(today); if (!mod('mobility') || !((w.sauna.includes(wd) && !optOff('sauna', today)) || s)) return null; return { kind: 'sauna', key: 'sauna', drop: 'sauna', title: 'Sauna', detail: s ? gaengeText(s.g) : '', tip: s ? '' : saunaHint(today).text, act: 'sauna', done: !!s }; };
+  const saunaItem = () => { const s = saunaOn(today); if (!mod('mobility') || (sk && sk.phase === 'sick' && !s) || !((w.sauna.includes(wd) && !optOff('sauna', today)) || s)) return null; return { kind: 'sauna', key: 'sauna', drop: 'sauna', title: 'Sauna', detail: s ? gaengeText(s.g) : '', tip: s ? '' : saunaHint(today).text, act: 'sauna', done: !!s }; };
   const mobItem = () => { const done = getMobLog().some(e => e.d === today); if (!mod('mobility') || !w.mobility.includes(wd) || (optOff('mob', today) && !done)) return null; const r = mobRoutineOn(wd); return { kind: 'mobility', title: `Mobility · ${tr(r.title)}`, detail: tr(r.time), act: 'mob', mob: MOBILITY.routines.indexOf(r), done, drop: 'mob' }; };
   if (runnerLevel() === 'beginner' || !mod('laufen')) {
     const s = getStarter(), doneToday = s.log.some(x => x.d === today);
@@ -3212,7 +3251,21 @@ function checkBar(v, lo, hi, fmt, pace, label, tol = 0) {
 }
 const runStats = r => [`${kmText(r.km)}\u00a0km`, r.sec ? hms(r.sec) : '', r.sec ? `${hms(Math.round(r.sec / r.km))}\u00a0/km` : '', r.hr ? T(`Ø\u00a0${r.hr}\u00a0bpm`, `avg\u00a0${r.hr}\u00a0bpm`) : ''].filter(Boolean).join(' · ');
 // Startseite: Auswertung direkt nach dem Nachtragen (bis „OK“ oder zum nächsten Öffnen)
-let startFeedback = null;
+let startFeedback = null, sickPick = false;
+// Krank (ab 1.16): Karte oben auf der Startseite, solange krank oder im Wiedereinstieg; sonst unten in „Heute dran“ „Krank melden“
+function sickCard() {
+  const st = sickState();
+  if (!st) return '';
+  const icon = st.phase === 'return' ? '💪' : st.level === 'neck' ? '🤧' : '🤒', head = st.phase === 'return' ? T('Wieder einsteigen', 'Easing back in') : st.level === 'neck' ? T(`Erkältet · Tag ${st.day}`, `A cold · day ${st.day}`) : T(`Krank · Tag ${st.day}`, `Sick · day ${st.day}`);
+  const btns = st.phase === 'return' ? `<button type="button" class="btn small" data-sick="pick">${T('Wieder krank', 'Sick again')}</button><button type="button" class="btn small primary" data-sick="done">${T('Wieder voll dabei', 'Fully back')}</button>`
+    : `<button type="button" class="btn small" data-sick="${st.level === 'neck' ? 'body' : 'neck'}">${st.level === 'neck' ? T('Doch Fieber/Körper', 'Fever/body after all') : T('Nur noch Schnupfen', 'Only a cold now')}</button><button type="button" class="btn small primary" data-sick="well">${T('Wieder gesund', 'Well again')}</button>`;
+  return `<div class="scard" id="sickcard"><p class="skicker">${icon} ${head}</p><p class="tiny">${esc(sickText(st))}</p><div class="sresact">${btns}</div></div>`;
+}
+function sickPickHtml() {
+  if (!sickPick) return sickState() ? '' : `<div class="sickrow"><button type="button" class="btn small" data-sick="pick">🤒 ${T('Krank melden', 'Report sick')}</button></div>`;
+  return `<div class="sickpick" id="sickpick"><p class="tiny">${T('Was hast du? Die Hals-Regel: Beschwerden nur oberhalb des Halses → locker geht; alles darunter oder Fieber → Pause.', 'What do you have? The neck rule: symptoms only above the neck → easy is fine; anything below or fever → rest.')}</p>
+    <div class="sresact sickopts"><button type="button" class="btn small" data-sick="neck">🤧 ${T('Nur Schnupfen oder Halskratzen', 'Just a runny nose or sore throat')}</button><button type="button" class="btn small" data-sick="body">🤒 ${T('Fieber, Gliederschmerzen, Husten oder Magen-Darm', 'Fever, aching limbs, cough or stomach bug')}</button><button type="button" class="btn small" data-sick="cancel">${T('Abbrechen', 'Cancel')}</button></div></div>`;
+}
 // Intervalle in der Auswertung: Aufbau, je Wiederholung Strecke · Zeit · Tempo · Max-Puls, Vergleich mit der letzten gleichen Einheit
 function repFeedback(r, st, cmp) {
   const rows = r.reps.map((x, i) => `<li><span>${i + 1}</span><span>${x.km ? esc(repKmOut(x.km)) + (x.km < 1 ? ' m' : ' km') : '–'}</span><span>${x.sec ? hms(x.sec) : '–'}</span><span>${x.km && x.sec ? hms(x.sec / x.km) : '–'}</span><span>${x.max || '–'}</span></li>`).join('');
@@ -3361,6 +3414,7 @@ function renderStart() {
   // ab 1.15: Antippen der Einheit öffnet die Detailansicht (Mobility-Routine, Kraft-Plan, Laufplan, Sauna) – ohne zu starten
   const detailOf = it => it.act === 'mob' ? 'mob:' + it.mob : it.act === 'kraft' ? 'kraft:' + (it.plan || '') : it.act === 'sauna' ? 'sauna' : it.act === 'starter' || it.act === 'plan' ? 'plan' : null;
   const rows = items.length ? items.map(it => `<div class="srowt${it.done ? ' isdone' : ''}">${ico(it)}<span class="txt"${detailOf(it) ? ` data-startdetail="${detailOf(it)}"` : ''}><b>${esc(it.title)}${detailOf(it) ? '<span class="schev" aria-hidden="true">›</span>' : ''}</b>${it.detail || it.note ? `<small>${esc([it.detail, it.note].filter(Boolean).join(' · '))}</small>` : ''}${it.need && it.need.length && !it.done ? `<small class="sneed"><b>${T('Du brauchst', 'You need')}:</b> ${esc(it.need.join(' · '))}</small>` : ''}${it.tip ? `<small class="stip">${esc(it.tip)}</small>` : ''}${longCtl(it)}${warmCtl(it)}${watchCtl(it)}${swapCtl(it, items)}</span>${swapOpen && swapOpen === it.key && !it.swap ? '' : btn(it)}</div>`).join('')
+    : items.sick ? `<div class="srowt">${startIcon('mobility')}<span class="txt"><b>${T('Heute Pause', 'Rest today')}</b><small>${T('Gute Besserung – das Training läuft dir nicht weg.', 'Get well soon – training will still be there.')}</small></span></div>`
     : `<div class="srowt">${startIcon('mobility')}<span class="txt"><b>${T('Heute ist nichts geplant', 'Nothing planned today')}</b><small>${T('Ruhetag – oder eine kurze Mobility-Routine', 'Rest day – or a short mobility routine')}</small></span><button type="button" class="btn small sgo" data-go="mobility">Mobility</button></div>`;
   // Diese Woche: Kraft gegen die Krafttage im Profil, Laufen gegen den Plan bzw. den Schnitt der letzten 4 Wochen, Mobility als Anzahl
   const nK = saved.filter(e => e.date >= wk && e.date <= today).length + getGymLog().filter(e => e.d >= wk && e.d <= today).length;
@@ -3378,7 +3432,7 @@ function renderStart() {
   const lt = logToday && items.find(it => it.key === logToday && RUN(it));
   const lp = logPick && plannedRunsOn(logPick.day).find(it => it.key === logPick.key);
   const syncPause = autoOn() && autoPaused ? `<div class="scard" id="syncresume"><div class="srowt">${startIcon('mehr')}<span class="txt"><b>${T('Sync pausiert', 'Sync paused')}</b><small>${T('Der Browser fragt wieder nach dem Zugriff auf die Sync-Datei.', 'The browser asks for access to the sync file again.')}</small></span><button type="button" class="btn small primary sgo" data-syncresume>${T('Fortsetzen', 'Resume')}</button></div></div>` : '';
-  $('startcontent').innerHTML = `${syncPause}${startFeedback ? feedbackCard(startFeedback) : ''}${painCard()}${lt ? runCard({ day: today, item: lt }, 90) : lp ? runCard({ day: logPick.day, item: lp }, 91) : ''}<div class="scard"><p class="skicker">${T('Heute dran', 'On today')}${items.deload ? ` · <b>${T('Entlastungswoche', 'Deload week')}</b>` : ''}</p>${rows}${addCtl(items)}</div>${pendingHtml()}
+  $('startcontent').innerHTML = `${syncPause}${startFeedback ? feedbackCard(startFeedback) : ''}${sickCard()}${painCard()}${lt ? runCard({ day: today, item: lt }, 90) : lp ? runCard({ day: logPick.day, item: lp }, 91) : ''}<div class="scard"><p class="skicker">${T('Heute dran', 'On today')}${items.sick ? ` · <b>${items.sick.phase === 'return' ? T('Wiedereinstieg', 'Easing back in') : T('krank', 'sick')}</b>` : items.deload ? ` · <b>${T('Entlastungswoche', 'Deload week')}</b>` : ''}</p>${rows}${addCtl(items)}${sickPickHtml()}</div>${pendingHtml()}
     ${racePlanCard()}${adventCard()}<div class="scard"><p class="skicker">${T('Diese Woche', 'This week')}</p>${weekStrip()}<div class="sweek">${week.map(([l, v, b]) => `<div><small>${esc(l)}</small><b>${esc(v)}</b>${b}</div>`).join('')}</div>${yearCard()}</div>${readyCard()}
     <button type="button" class="scard smorerow" data-go="mehr">${startIcon('mehr')}<span class="txt"><b>${T('Mehr', 'More')}</b><small>${esc(T('Neuigkeiten, Sync, Daten', 'News, sync, data') + ' · ' + bTxt)}</small></span><span class="chev"></span></button>`;
 }
@@ -3421,6 +3475,21 @@ $('startcontent').addEventListener('click', e => {
   if (lr) { setLong(lr.dataset.longreset, null); longEdit = false; renderStart(); toast(T(`Wieder der Vorschlag: ${kmText(Number(lr.dataset.sug))} km.`, `Back to the suggestion: ${kmText(Number(lr.dataset.sug))} km.`)); return; }
   const lg = e.target.closest('[data-logtoday]'); if (lg) { logToday = lg.dataset.logtoday; renderStart(); window.scrollTo(0, 0); const f = $('srunkm-90'); if (f) f.focus(); return; }
   if (e.target.closest('[data-logcancel]')) { logToday = null; logPick = null; renderStart(); return; }
+  const sb = e.target.closest('[data-sick]');
+  if (sb) {
+    const a = sb.dataset.sick, today = localDay(), sk = profile.week.sick, cur = sickState();
+    if (a === 'pick') sickPick = true;
+    else if (a === 'cancel') sickPick = false;
+    else if (a === 'neck' || a === 'body') {
+      profile.week.sick = cur && cur.phase === 'sick' ? Object.assign({}, sk, { level: a }) : { from: today, to: null, level: a };
+      sickPick = false; persistProfile(); toast(a === 'body' ? T('Gute Besserung! Bis du gesund bist, ist Pause.', 'Get well soon! Rest until you are well.') : T('Gute Besserung! Nur locker und kurz, kein Tempo.', 'Get well soon! Only easy and short, no speed.'));
+    } else if (a === 'well' && sk) {
+      // heute erst gemeldet → war ein Versehen; sonst war gestern der letzte kranke Tag, ab heute Wiedereinstieg
+      profile.week.sick = sk.from >= today ? null : Object.assign({}, sk, { to: addDays(today, -1) }); persistProfile();
+      const st = sickState(); toast(st ? T(`Schön! Jetzt ${st.of} ${st.of === 1 ? 'Tag' : 'Tage'} locker wieder einsteigen.`, `Great! Now ease back in for ${st.of} ${st.of === 1 ? 'day' : 'days'}.`) : T('Schön, dass es dir besser geht.', 'Glad you are feeling better.'));
+    } else if (a === 'done') { profile.week.sick = null; persistProfile(); toast(T('Wieder voll dabei – der Plan läuft normal weiter.', 'Fully back – the plan continues as normal.')); }
+    renderAll(); if (area === 'laufen') renderRun(); return;
+  }
   const pn = e.target.closest('[data-painnone], [data-painsave]');
   if (pn) {
     const r = runLog.find(x => x.id === (pn.dataset.painnone || pn.dataset.painsave)); if (!r) return;
@@ -3569,7 +3638,7 @@ function renderPlan() {
     $('runcontent').insertAdjacentHTML('beforeend', renderPaces());
     return;
   }
-  const pst = painStatus(), painAlert = pst && pst.level !== 'green' ? `<div class="alert due" id="painplan">${esc(painText(pst))}</div>` : '';
+  const pst = painStatus(), sst = sickState(), painAlert = (sst ? `<div class="alert due" id="sickplan">${esc(sickText(sst))}</div>` : '') + (pst && pst.level !== 'green' ? `<div class="alert due" id="painplan">${esc(painText(pst))}</div>` : '');
   $('runcontent').innerHTML = ask + painAlert + (S.warn.length ? S.warn.map(w => `<div class="alert due">${esc(w)}</div>`).join('') : '') + (S.note.length ? S.note.map(w => `<div class="alert planmix">${esc(w)}</div>`).join('') : '') + renderPlanWeek(S) + renderPaces() + renderPlanSeason(S) + `<p class="footer">${esc(SEASON.note)}</p>`;
 }
 

@@ -989,9 +989,13 @@ PREP.mat.push('Dead Bug mit Kurzhantel', 'Floor Press mit Kurzhanteln', 'Pullove
    Der älteste (letzte) Eintrag ist der Grundstand mit allen Funktionen; Neulinge sehen ihn plus die 3 neuesten Updates. */
 /* Versionsnummer der App, angezeigt unter Mehr. Seit 13.11.2026 gehen Änderungen direkt live (main, ohne Wochen-Release über dev);
    jeder Tag mit Veröffentlichung ist eine neue Nebenversion: 1.1, 1.2, 1.3 … Der Neuigkeiten-Eintrag des Tages bekommt dieselbe Nummer (version). */
-const APP_VERSION = '1.15';
+const APP_VERSION = '1.16';
 // Ein Eintrag pro Tag: Änderungen desselben Tages kommen in den Eintrag des Tages (aka = frühere ids für „schon gesehen“)
 const CHANGELOG = [
+  { id: '2026-12-01', date: '2026-12-01', version: '1.16', title: 'Krank melden', items: [
+    ['Krank melden', 'Unten in „Heute dran“ auf der Startseite: „🤒 Krank melden“. Die App fragt nach der Hals-Regel der Sportmedizin: Nur Schnupfen oder Halskratzen → locker und kurz laufen geht, kein Tempo, keine Intervalle, keine Sauna, Kraft nur leicht. Fieber, Gliederschmerzen, Husten oder Magen-Darm → Pause: „Heute dran“ bleibt leer, im Laufplan steht „krank – entfällt“. Mit Fieber belastet Sport das Herz.', 'neu'],
+    ['Wieder einsteigen nach dem Kranksein', '„Wieder gesund“ startet einen lockeren Wiedereinstieg: nach Fieber so viele Tage, wie du krank warst (2–7), nach einer Erkältung halb so viele (1–3). In dieser Zeit kein Tempo, der Longrun etwa zwei Drittel, Kraft leicht, und der Plan steigert den Umfang nicht. „Wieder voll dabei“ beendet ihn früher, „Wieder krank“ meldet dich erneut krank.', 'neu'],
+  ] },
   { id: '2026-11-30', date: '2026-11-30', version: '1.15', title: 'Highlight-Plan, Satzpause, Wochenbelastung, Tapering', items: [
     ['Highlight-Plan: alle Laufmuskeln und Mobility', 'Der Kraftplan fürs Jahreshighlight deckt jetzt alle wichtigen Laufmuskeln ab – für jede Distanz auch Gesäß seitlich (Hip Drop), Schienbein, Soleus sowie Rumpf und Hüftbeuger. Das Aufwärmen ist Mobility für Sprunggelenk, Hüfte und Brustwirbelsäule (6 Min.), der Cooldown Dehnen plus Mobility (8 Min.).', 'neu'],
     ['Hip Drop gegen die absinkende Hüfte', 'Neue Übung Hip Drop, mit 10-Sekunden-Test in der Anleitung: Sinkt beim Stehen auf einem Bein die Hüfte auf der freien Seite ab, passiert das beim Laufen bei jedem Schritt – bei verletzten Läufern war das am auffälligsten (Bramah et al. 2018). Steht im Highlight-Plan und in Mobility → Läufer → Hüfte (2–3 × pro Woche). Dazu Schienbeinheben mit Kugel oder Band.', 'neu'],
