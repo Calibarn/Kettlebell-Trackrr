@@ -1,6 +1,7 @@
 // Verpflegung im Rennen (ab 1.16): bis 75 Min. unterwegs nichts; 75–150 Min. ein Gel alle 25 Min. (30–60 g/h), ab 150 Min. alle 20 Min.;
 // keins in den letzten 20 Min.; Koffein bei etwa 60 % der Zeit, spätestens 40 Min. vor dem Ziel. Auffüllen ab 75 Min. am Vortag 7 g/kg,
-// ab 150 Min. zwei Tage 8–10 g/kg – mit höchstens 80 kg gerechnet. Longruns ab 75 Min. in Aufbau/spezifisch: „Verpflegung üben“.
+// ab 150 Min. zwei Tage 8–10 g/kg – mit höchstens 80 kg gerechnet. Longruns ab 75 Min.: „Verpflegung üben“ – im Aufbau 10 Min. seltener
+// als im Rennen, ab spezifisch wie im Rennen; Marathon schon in der Grundlage (20 Min. seltener).
 const { test, expect } = require('./fixtures');
 
 test('Plan: Gels nach Zeit und Tempo, Koffein, Mengen mit höchstens 80 kg', async ({ page }) => {
@@ -50,16 +51,22 @@ test.describe('mit Startseite', () => {
   });
 });
 
-test('Longrun: ab 75 Min. in Aufbau und spezifischer Phase „Verpflegung üben“', async ({ page }) => {
+test('Longrun: „Verpflegung üben“ ab 75 Min., erst seltener, dann wie im Rennen; Marathon schon in der Grundlage', async ({ page }) => {
   const r = await page.evaluate(() => {
     results = [{ id: 'a', date: addDays(localDay(), -30), km: 10, time: 3300, dist: '10k' }]; persistResults();
-    const hm = { id: 'h', name: 'HM', date: addDays(localDay(), 70), dist: 'hm', prio: 'A', goal: null, km: null }, ten = Object.assign({}, hm, { id: 't', dist: '10k' });
+    const hm = { id: 'h', name: 'HM', date: addDays(localDay(), 70), dist: 'hm', prio: 'A', goal: null, km: null }, ten = Object.assign({}, hm, { id: 't', dist: '10k' }), m = Object.assign({}, hm, { id: 'm', dist: 'marathon', date: addDays(localDay(), 120) });
     const x = o => Object.assign({ week: weekStart(localDay()), target: hm, phase: 'build', long: 16 }, o);
-    return { build: gelTest(x()), spec: gelTest(x({ phase: 'spec' })), base: gelTest(x({ phase: 'base' })), short: gelTest(x({ long: 8 })), ten: gelTest(x({ target: ten })), race: gelTest(x({ a: true })) };
+    return { build: gelTest(x()), spec: gelTest(x({ phase: 'spec' })), taper: gelTest(x({ phase: 'taper' })), base: gelTest(x({ phase: 'base' })), recover: gelTest(x({ phase: 'recover' })),
+      short: gelTest(x({ long: 8 })), ten: gelTest(x({ target: ten })), race: gelTest(x({ a: true })),
+      mBase: gelTest(x({ target: m, phase: 'base', long: 20 })), mBuild: gelTest(x({ target: m, long: 24 })), mSpec: gelTest(x({ target: m, phase: 'spec', long: 28 })) };
   });
-  expect(r.build).toBe('Verpflegung üben: alle 25 Min. ein Gel, wie im Rennen');
-  expect(r.spec).toBe(r.build);
-  expect([r.base, r.short, r.ten, r.race]).toEqual(['', '', '', '']);
+  expect(r.build).toBe('Verpflegung üben: alle 35 Min. ein Gel – im Rennen alle 25');
+  expect(r.spec).toBe('Verpflegung üben: alle 25 Min. ein Gel, wie im Rennen');
+  expect(r.taper).toBe(r.spec);
+  expect([r.base, r.recover, r.short, r.ten, r.race]).toEqual(['', '', '', '', '']);
+  expect(r.mBase).toBe('Verpflegung üben: alle 40 Min. ein Gel – im Rennen alle 20');
+  expect(r.mBuild).toBe('Verpflegung üben: alle 30 Min. ein Gel – im Rennen alle 20');
+  expect(r.mSpec).toBe('Verpflegung üben: alle 20 Min. ein Gel, wie im Rennen');
 });
 
 test('Longrun im Wochenplan trägt den Hinweis', async ({ page }) => {

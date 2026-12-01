@@ -3063,13 +3063,18 @@ function fuelHtml(f, n) {
   }
   return `<div class="rpfuel"><p class="rpfuelh">${T('Verpflegung', 'Fuelling')}</p><ul>${out.join('')}</ul></div>`;
 }
-// Longruns ab ca. 75 Min. in Aufbau und spezifischer Phase vor einem Rennen mit Gels: Verpflegung üben
+/* Longruns ab ca. 75 Min. vor einem Rennen mit Gels: Verpflegung üben – der Darm gewöhnt sich in 2–4 Wochen an mehr Kohlenhydrate
+   (Cox 2010, Costa 2017), aber nicht auf einmal: im Aufbau 10 Min. seltener als im Rennen, ab der spezifischen Phase wie im Rennen.
+   Marathon (ab 150 Min.) schon in der Grundlagenphase, 20 Min. seltener – dort dauern die Longruns schon deutlich über 90 Min. */
+const GEL_STEP = { base: [null, 20], build: [10, 10], spec: [0, 0], taper: [0, 0] }; // [75–150 Min., ab 150 Min.] Rennen
 function gelTest(x) {
-  if (!x || x.a || x.bLong || x.noLong || !x.target || !['build', 'spec'].includes(x.phase)) return '';
+  if (!x || x.a || x.bLong || x.noLong || !x.target || !GEL_STEP[x.phase]) return '';
   const tp = trainingPaces(), L = kmRound(longSet[x.week] || x.long), rs = tp ? raceSecs(x.target, tp) : null;
   if (!L || !rs || L * tp.easy[1] < FUEL.mid * 60) return '';
   const f = fuelPlan(raceKm(x.target), rs); if (!f || !f.gels.length) return '';
-  return T(`Verpflegung üben: alle ${f.every} Min. ein Gel, wie im Rennen`, `practise fuelling: a gel every ${f.every} min, as in the race`);
+  const step = GEL_STEP[x.phase][f.kind === 'long' ? 1 : 0]; if (step === null) return '';
+  return step ? T(`Verpflegung üben: alle ${f.every + step} Min. ein Gel – im Rennen alle ${f.every}`, `practise fuelling: a gel every ${f.every + step} min – every ${f.every} in the race`)
+    : T(`Verpflegung üben: alle ${f.every} Min. ein Gel, wie im Rennen`, `practise fuelling: a gel every ${f.every} min, as in the race`);
 }
 function racePlan(r, today = localDay()) {
   if (r.fmt === 'pace' || !SEASON.dist[r.dist]) return null;
